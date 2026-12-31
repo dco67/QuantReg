@@ -1,0 +1,91 @@
+project:
+  type: book
+
+lang: fr
+bibliography: references.bib
+
+execute:
+  echo: false
+  warning: false
+  message: false
+  freeze: auto
+
+crossref:
+  fig-title: Figure
+  tbl-title: Tableau
+  fig-prefix: figure
+  tbl-prefix: tableau
+  sec-prefix: chapitre
+  eq-prefix: équation
+
+book:
+  sidebar:
+    header: "[🖥️ Ouvrir l’application](https://shiny.dcstats.org/QuantReg/){.lien-app target=\"_blank\" style=\"display: inline-block; font-size: 1.05rem; font-weight: 600; line-height: 1.4; padding: .45rem .8rem; border-radius: .4rem; background: #0a58ca; color: #fff; text-decoration: none;\"}"
+  cover-image: images/cover.png
+  title: "Régression quantile"
+  subtitle: "Lire le centre, la dispersion et les queues d'une distribution conditionnelle — un manuel appuyé par une application"
+  author: "Daniel Coulombe"
+  date: "2026-12-01"
+  date-format: "MMMM YYYY"
+  output-file: "Manuel_regression_quantile"
+  downloads: [pdf, epub]
+  chapters:
+    - index.qmd
+    - 01-quantiles.qmd
+    - 02-perte.qmd
+    - 03-modele.qmd
+    - 04-atelier.qmd
+    - 05-diagnostic.qmd
+    - 06-rapport.qmd
+    - references.qmd
+  appendices:
+    - A-corriges.qmd
+    - B-formulaire.qmd
+    - C-glossaire.qmd
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    number-sections: true
+    fig-align: center
+  pdf:
+    pdf-engine: lualatex
+    callout-icon: false
+    documentclass: scrreprt
+    papersize: letter
+    geometry: margin=1in
+    fontsize: 12pt
+    number-sections: true
+    fig-pos: "H"
+    include-in-header:
+      text: |
+        \usepackage{needspace}
+        \usepackage{newunicodechar}
+        \usepackage{eso-pic}
+        \AtBeginDocument{\renewcommand{\maketitle}{}}
+        \newunicodechar{≠}{\ensuremath{\neq}}
+        \newunicodechar{≤}{\ensuremath{\leq}}
+        \newunicodechar{≥}{\ensuremath{\geq}}
+        \newunicodechar{τ}{\ensuremath{\tau}}
+        \newunicodechar{ρ}{\ensuremath{\rho}}
+        \newunicodechar{β}{\ensuremath{\beta}}
+        \newunicodechar{Φ}{\ensuremath{\Phi}}
+        \newunicodechar{·}{\ensuremath{\cdot}}
+        \newunicodechar{₀}{\textsubscript{0}}
+        \newunicodechar{₁}{\textsubscript{1}}
+        \newunicodechar{₂}{\textsubscript{2}}
+        \newunicodechar{²}{\textsuperscript{2}}
+        \newunicodechar{¹}{\textsuperscript{1}}
+        \newunicodechar{×}{\ensuremath{\times}}
+        \newunicodechar{±}{\ensuremath{\pm}}
+        \newunicodechar{≈}{\ensuremath{\approx}}
+        \newunicodechar{→}{\ensuremath{\rightarrow}}
+        \newunicodechar{−}{\ensuremath{-}}
+    include-before-body: cover.tex
+  epub:
+    number-sections: true
+    cover-image: images/cover.png
+    toc: true
+    toc-depth: 2
+    toc-title: "Table des matières"

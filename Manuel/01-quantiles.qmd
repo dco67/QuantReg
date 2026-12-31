@@ -1,0 +1,187 @@
+# Des quantiles aux quantiles conditionnels {#sec-quantiles}
+
+```{r}
+#| include: false
+source("_common.R")
+q90n <- 60 + 4 * qnorm(.9)
+de <- simuler("eventail", N, GR); bande <- abs(de$x - 8) <= .5
+c_marg <- unname(quantile(de$y, .9, type = 1)); c_emp <- unname(quantile(de$y[bande], .9, type = 1))
+c_aj <- qaj("eventail", .9, 8); c_vrai <- quantile_vrai(8, .9, "eventail")
+b2 <- abs(de$x - 8) <= .25; c_emp2 <- unname(quantile(de$y[b2], .9, type = 1))
+sc <- c(8, 10, 11, 14, 17, 19, 23, 27)
+asy <- 6 * (1 - log(2))
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous pourrez :
+
+1. définir le quantile de niveau $\tau$ d'une distribution à partir de sa fonction de répartition ;
+2. calculer un quantile empirique et expliquer pourquoi plusieurs conventions existent ;
+3. énoncer deux propriétés qui distinguent les quantiles de la moyenne : l'équivariance par transformation croissante et la robustesse ;
+4. distinguer le quantile marginal, le quantile empirique d'une tranche et le quantile conditionnel ajusté ;
+5. lire un seuil, un écart entre deux seuils et une pente sur des courbes quantiles.
+:::
+
+::: {.callout-important title="Idée centrale"}
+La régression ordinaire décrit comment la **moyenne** d'une variable change avec une autre. La régression quantile décrit comment changent ses **seuils** : le score sous lequel se trouvent 10 %, 50 % ou 90 % des élèves qui se sont entraînés le même nombre d'heures. Un quantile **conditionnel** se lit toujours à valeur fixée du prédicteur : « à 8 heures, 90 % des scores sont sous tant de points ». En suivant plusieurs quantiles à la fois, on voit si la relation déplace toute la distribution, l'étire ou change sa forme.
+:::
+
+## Le quantile d'une distribution
+
+Soit $Y$ une variable quantitative, par exemple le score à un test, et $F(y) = P(Y \le y)$ sa **fonction de répartition** : la proportion des scores inférieurs ou égaux à $y$. Le **quantile de niveau** $\tau$, pour $0 < \tau < 1$, est la plus petite valeur $q$ telle qu'au moins une proportion $\tau$ des scores soient inférieurs ou égaux à $q$ :
+
+$$
+Q(\tau) = \min\{\, y : F(y) \ge \tau \,\}.
+$$ {#eq-quantile}
+
+Lorsque la distribution est continue et strictement croissante, cette définition revient à inverser la fonction de répartition : $Q(\tau) = F^{-1}(\tau)$, et $P(Y \le Q(\tau)) = \tau$ exactement. On lit donc un quantile en partant de l'axe vertical (la proportion $\tau$), en allant jusqu'à la courbe de $F$, puis en descendant vers l'axe horizontal (@fig-c1-repartition).
+
+```{r}
+#| label: fig-c1-repartition
+#| fig-cap: "Fonction de répartition d'une loi normale de moyenne 60 et d'écart type 4. On lit Q90 en partant de 0,90 sur l'axe vertical."
+#| fig-height: 3.4
+y <- seq(46, 74, by = .1)
+ggplot(data.frame(y, F = pnorm(y, 60, 4)), aes(y, F)) + geom_line(color = bleu, linewidth = 1.1) +
+  annotate("segment", x = 46, xend = q90n, y = .9, yend = .9, linetype = "dashed", color = orange) +
+  annotate("segment", x = q90n, xend = q90n, y = .9, yend = 0, linetype = "dashed", color = orange,
+           arrow = arrow(length = unit(.15, "cm"))) +
+  annotate("text", x = q90n + .4, y = .08, label = paste("Q90 =", f(q90n)), hjust = 0, color = orange) +
+  scale_y_continuous(breaks = c(0, .25, .5, .75, .9, 1)) +
+  labs(x = "Score y", y = "F(y) = P(Y ≤ y)")
+```
+
+Pour une loi normale de moyenne $\mu$ et d'écart type $\sigma$, $Q(\tau) = \mu + \sigma\, z_\tau$, où $z_\tau$ est le quantile de la loi normale centrée réduite : $z_{0,90} = 1{,}2816$. Avec $\mu = 60$ et $\sigma = 4$, $Q(0{,}90) = 60 + 4 \times 1{,}2816 = `r fm(q90n)`$. Quelques niveaux ont un nom : $Q(0{,}5)$ est la **médiane**, $Q(0{,}25)$ et $Q(0{,}75)$ sont les **quartiles**, $Q(0{,}1), Q(0{,}2), \ldots$ les **déciles**, et $Q(0{,}01), \ldots, Q(0{,}99)$ les **centiles**. Ce manuel note $Q_{10}$, $Q_{50}$, $Q_{90}$ (ou Q10, Q50, Q90) les quantiles de niveaux 0,10, 0,50 et 0,90.
+
+## Le quantile d'un échantillon
+
+Dans un échantillon de $n$ valeurs, la fonction de répartition empirique $\hat{F}(y)$ est la proportion des observations inférieures ou égales à $y$. C'est une fonction en escalier, et l'@eq-quantile appliquée à $\hat{F}$ donne le **quantile empirique** : on range les valeurs en ordre croissant, $y_{(1)} \le y_{(2)} \le \cdots \le y_{(n)}$, et $\hat{Q}(\tau)$ est la valeur de rang $\lceil n\tau \rceil$, l'entier immédiatement supérieur ou égal à $n\tau$.
+
+Prenons les huit scores `r paste(sc, collapse = ", ")`. Pour $\tau = 0{,}25$, $n\tau = 2$ : le quantile est la deuxième valeur, 10. Pour $\tau = 0{,}90$, $n\tau = 7{,}2$ : on prend la huitième, 27. Pour la médiane, $n\tau = 4$ : la définition donne la quatrième valeur, 14 ; mais toute valeur entre 14 et 17 laisse exactement la moitié des scores de chaque côté. C'est pourquoi les logiciels proposent plusieurs conventions, souvent par interpolation entre deux valeurs voisines : le logiciel R en compte neuf [@hyndman1996]. La médiane usuelle, $(14 + 17)/2 = 15{,}5$, en est une. Ces conventions diffèrent peu dans un grand échantillon, mais elles peuvent différer sensiblement dans un petit.
+
+## Deux propriétés qui distinguent les quantiles de la moyenne
+
+**L'équivariance par transformation croissante.** Si $g$ est une fonction croissante (un logarithme, une racine carrée, un changement d'échelle), le quantile de $g(Y)$ est $g$ appliquée au quantile de $Y$ :
+
+$$
+Q_{g(Y)}(\tau) = g\big(Q_Y(\tau)\big).
+$$ {#eq-equivariance}
+
+La médiane du logarithme des revenus est le logarithme du revenu médian : transformer les données ne change pas l'ordre des observations, donc pas celle qui occupe un rang donné. La moyenne n'a pas cette propriété : la moyenne des logarithmes n'est pas le logarithme de la moyenne. On peut donc analyser des quantiles sur une échelle transformée et revenir sans perte à l'échelle d'origine.
+
+**La robustesse.** Remplacez le plus grand des huit scores, 27, par 2 700 : la moyenne passe de `r f(mean(sc))` à `r f(mean(c(sc[-8], 2700)))`, mais la médiane et Q25 ne bougent pas. Un quantile ne dépend que du **rang** des observations éloignées, pas de leur distance. On dit que la médiane a un **point de rupture** de 50 % : il faut corrompre la moitié des observations pour la rendre arbitrairement grande, alors qu'une seule observation suffit pour la moyenne. Les quantiles extrêmes, eux, sont moins protégés : Q90 dépend directement des quelques valeurs de la queue supérieure.
+
+## Trois distributions qu'il faut distinguer
+
+En régression, on s'intéresse à la distribution de $Y$ **à valeur fixée** du prédicteur $X$ : la distribution des scores des élèves qui se sont entraînés 8 heures, par exemple. Son quantile de niveau $\tau$ est le **quantile conditionnel** $Q_\tau(Y \mid X = x)$. Trois calculs sont possibles, et ils ne répondent pas à la même question.
+
+Le **quantile marginal** de niveau 0,90 résume les scores de tous les élèves, toutes durées confondues. Son estimation dépend donc du mélange de durées dans l'échantillon. Si un deuxième échantillon comporte davantage d'élèves qui s'entraînent longtemps, le quantile marginal peut changer, même lorsque la distribution des scores à chaque durée reste identique.
+
+Un **quantile empirique par tranche** s'obtient en ne gardant que les élèves dont la durée est proche de celle qui nous intéresse, par exemple de 7,5 à 8,5 heures. Il résume cette tranche. Modifier ses limites peut changer le résultat, et, lorsque $X$ est continu, la tranche contient peu d'observations.
+
+Le **quantile conditionnel ajusté** exploite les données à toutes les durées et une forme choisie pour la relation, par exemple une droite. On évalue ensuite la droite à 8 heures. On gagne en stabilité et en continuité, mais on introduit une hypothèse de forme : une droite suppose que le seuil évolue de façon linéaire avec $X$.
+
+Dans le scénario en éventail de l'application (240 élèves, graine 42), à 8 heures et pour $\tau = 0{,}90$, les trois calculs donnent respectivement `r f(c_marg)`, `r f(c_emp)` (avec les `r sum(bande)` élèves de la tranche) et `r f(c_aj)` points ; la valeur théorique de la population simulée est `r f(c_vrai)` points. Le quantile marginal est inférieur au seuil conditionnel à 8 heures. Il résume un ensemble où figurent aussi des élèves qui se sont entraînés moins longtemps et dont les scores tendent à être plus faibles. Si on rétrécit la tranche à 7,75–8,25 heures, il ne reste que `r sum(b2)` élèves, et son Q90 devient `r f(c_emp2)` : le quantile d'une tranche étroite est instable.
+
+![L'onglet Distributions conditionnelles : les densités théoriques à 2 h et à 9 h dans le scénario en éventail, puis les seuils de Q90 comparés à la première durée.](images/c1-cond.png){#fig-c1-cond}
+
+::: {.callout-note title="Dans l’application"}
+Dans **Distributions conditionnelles** (@fig-c1-cond), réglez **Première durée (h)** et **Seconde durée pour la densité (h)** pour comparer les deux densités théoriques sur la même échelle de scores. Chaque panneau montre Q10, Q50, Q90, la moyenne en pointillé et une aire colorée de proportion $\tau$. Le tableau des densités donne les trois seuils et la largeur Q90 − Q10 à chaque durée.
+
+Sous **Comparer les seuils à la première durée**, le nuage montre le quantile marginal (tireté horizontal), les élèves de la bande et leur quantile empirique (segment orange), ainsi que la courbe ajustée. Le tableau réunit les trois calculs et le seuil théorique. Pour reproduire l'exemple numérique du texte, réglez **Première durée (h)** à 8, la demi-largeur à 0,5 h et choisissez Q90 et la droite.
+:::
+
+## Lire un seuil, puis un écart
+
+Supposons qu'à 5 heures, les valeurs ajustées soient Q10 = 46, Q50 = 60 et Q90 = 74. À cette durée, 60 points est la médiane estimée et 74 points le seuil supérieur sous lequel le modèle situe environ 90 % des scores. Dans cette lecture, « 90 % » concerne la distribution des scores **à durée fixée**. Le rang d'un élève parmi tous les élèves répond à une autre question.
+
+L'intervalle allant de 46 à 74 couvre les **80 % centraux** de cette distribution conditionnelle estimée, puisque $0{,}90 - 0{,}10 = 0{,}80$. Sa largeur est de 28 points. Une autre durée pourrait avoir la même médiane et une largeur de 40 points. Conclure à des distributions identiques sur la seule comparaison des médianes ferait manquer cette différence.
+
+L'intervalle Q10–Q90 décrit la dispersion des **scores individuels** telle que le modèle la représente. Un intervalle de confiance autour de Q90 aurait une autre cible, l'incertitude liée à l'estimation de ce seuil (@sec-modele). Avec un grand échantillon, l'incertitude sur chaque seuil diminue, alors que la dispersion des scores demeure.
+
+## Lire une pente ou une variation
+
+Pour un modèle linéaire, une pente de 2,4 pour Q50 veut dire que la **médiane conditionnelle estimée** augmente de 2,4 points par heure supplémentaire. Pour une courbe, exprimez la différence entre deux durées indiquées. Si Q90 vaut 64 points à 3 heures et 79 points à 8 heures, le seuil estimé augmente de 15 points entre ces deux valeurs de $X$. Il s'agit d'une comparaison entre deux distributions conditionnelles, **sans suivi des mêmes individus** : on ne dit pas qu'un élève situé au 90^e^ centile à 3 heures y resterait à 8 heures.
+
+La différence entre deux pentes aide à lire la dispersion. Avec des droites ordonnées, si Q90 augmente de 4 points par heure et Q10 de 1 point par heure, l'écart Q90 − Q10 augmente de 3 points par heure. Des droites presque parallèles décrivent une stabilité approximative des écarts étudiés. La forme de toute la distribution, notamment au-delà des seuils affichés, demande un examen plus large : c'est l'objet du processus quantile (@sec-modele).
+
+## Moyenne et médiane
+
+La moyenne varie avec la taille des scores extrêmes ; la médiane dépend seulement de leur position dans l'ordre. Dans une distribution symétrique, moyenne et médiane théoriques coïncident. Si la queue supérieure s'allonge, la moyenne augmente alors que la médiane peut rester stable. Dans le scénario asymétrique de l'application, le bruit suit une loi exponentielle décalée : la moyenne de la population dépasse sa médiane de $6(1 - \ln 2) = `r fm(asy)`$ point à toutes les durées.
+
+Les deux résumés répondent à des questions complémentaires. La moyenne conserve un intérêt lorsque le total ou le coût moyen compte (un budget, une quantité totale produite) ; la médiane décrit la position centrale dans l'ordre des valeurs, et les autres quantiles décrivent les seuils bas et hauts. La régression quantile n'est pas « meilleure » que la régression des moindres carrés : elle répond à d'autres questions.
+
+## Erreurs fréquentes
+
+| Erreur | Correction |
+|:--------------------------|:----------------------------------|
+| Lire Q90 comme le score d'un élève « dans les 10 % meilleurs de la classe » | Q90 conditionnel concerne les élèves **de la même durée** ; le rang dans toute la classe est une autre question. |
+| Confondre l'intervalle Q10–Q90 et un intervalle de confiance | Le premier décrit la dispersion des scores ; le second, l'incertitude sur une estimation. |
+| Interpréter la variation d'un quantile comme le progrès d'un élève | Les quantiles comparent des distributions à deux durées, sans suivre les mêmes individus. |
+| Croire que la médiane est insensible à toute observation | Elle ignore la **distance** des valeurs extrêmes, pas leur **rang** ; les quantiles extrêmes dépendent fortement des queues. |
+| Utiliser le quantile marginal pour décrire une durée précise | Il mélange toutes les durées et dépend de la composition de l'échantillon. |
+
+## Exercices
+
+1. **(Calcul)** Pour une loi normale de moyenne 70 et d'écart type 10, calculez Q10, Q50 et Q90 ($z_{0,90} = 1{,}2816$). Quelle est la largeur de l'intervalle Q10–Q90 ?
+2. **(Calcul)** Pour les huit scores `r paste(sc, collapse = ", ")`, donnez le quantile empirique de niveau 0,25, 0,50 et 0,75 selon l'@eq-quantile. Quelle proportion des scores est inférieure ou égale à chacun ?
+3. **(Calcul)** Le revenu médian d'une région est de 48 000 $. Quelle est la médiane du logarithme naturel du revenu ? Peut-on dire la même chose de la moyenne ?
+4. **(Calcul)** À 5 heures, un modèle donne Q10 = 52, Q50 = 60 et Q90 = 75. À 8 heures, il donne Q10 = 57, Q50 = 68 et Q90 = 88. Calculez la variation de chaque seuil et celle de la largeur Q90 − Q10. Décrivez la distribution en deux phrases.
+5. **(App)** Dans l'onglet **Distributions conditionnelles**, scénario 2 (éventail), 240 observations, graine 42, **Première durée (h)** à 8, Q90, droite. Relevez les quatre valeurs du tableau sous **Comparer les seuils à la première durée** pour des demi-largeurs de 0,25, 0,5 et 2 heures. Lequel des calculs dépend de cette largeur ?
+6. **(App)** Même onglet, scénario 3 (asymétrie), durée 5 h. Comparez, sur la densité, la distance entre Q10 et Q50 et celle entre Q50 et Q90. Où se trouve la moyenne ?
+7. **(Réflexion)** Une école veut savoir si un programme d'entraînement aide surtout les élèves en difficulté. Quel quantile conditionnel faut-il étudier ? Pourquoi la régression des moyennes risque-t-elle de masquer la réponse ?
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 1"}
+Q10 $= 70 - 12{,}82 = 57{,}18$ ; Q50 $= 70$ ; Q90 $= 70 + 12{,}82 = 82{,}82$. La largeur Q10–Q90 vaut $2 \times 12{,}82 = 25{,}63$ points, soit environ 2,56 écarts types.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 2"}
+$n\tau = 2$, 4 et 6 : Q25 $= 10$, Q50 $= 14$, Q75 $= 19$ (deuxième, quatrième et sixième valeurs). Les proportions inférieures ou égales sont exactement 2/8, 4/8 et 6/8. Pour Q50, toute valeur entre 14 et 17 conviendrait aussi ; la convention par interpolation donne 15,5.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 3"}
+$\ln 48\,000 = 10{,}78$ : le logarithme est croissant, donc la médiane des logarithmes est le logarithme de la médiane (@eq-equivariance). Ce n'est pas vrai pour la moyenne : la moyenne des logarithmes est toujours inférieure ou égale au logarithme de la moyenne, et l'écart est d'autant plus grand que les revenus sont dispersés.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 4"}
+Variations : Q10 +5, Q50 +8, Q90 +13 ; largeur : 23 à 5 heures, 31 à 8 heures, soit +8. Le centre de la distribution monte de 8 points entre 5 et 8 heures. Les scores sont aussi plus dispersés à 8 heures, surtout parce que le seuil supérieur progresse davantage que le seuil inférieur.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 5"}
+Le quantile marginal (`r f(c_marg)`), le quantile ajusté (`r f(c_aj)`) et le quantile théorique (`r f(c_vrai)`) ne dépendent pas de la largeur. Seul le quantile empirique de la tranche change : `r f(c_emp2)` avec 0,25 h (`r sum(b2)` élèves), `r f(c_emp)` avec 0,5 h (`r sum(bande)` élèves), et `r f(unname(quantile(de$y[abs(de$x - 8) <= 2], .9, type = 1)))` avec 2 h, où la tranche de 6 à 10 heures mélange des durées dont les scores diffèrent.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 6"}
+La distance Q50–Q90 (`r f(quantile_vrai(5, .9, "asymetrie") - quantile_vrai(5, .5, "asymetrie"))` points) est beaucoup plus grande que la distance Q10–Q50 (`r f(quantile_vrai(5, .5, "asymetrie") - quantile_vrai(5, .1, "asymetrie"))` points) : la queue supérieure est allongée. La moyenne se trouve à droite de la médiane, à `r f(asy)` point de distance.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 7"}
+Il faut étudier un quantile bas, Q10 ou Q25 : la question porte sur la partie inférieure de la distribution des scores à durée d'entraînement donnée. Si le programme relève surtout les scores faibles, la moyenne augmente un peu, mais cette hausse modeste ne dit pas qu'elle vient des élèves en difficulté ; la pente de Q10 serait alors nettement plus forte que celle de Q90.
+:::
+
+::: {.callout-important title="À retenir"}
+- Le quantile de niveau $\tau$ est la plus petite valeur sous laquelle se trouve au moins la proportion $\tau$ des observations ; pour une loi continue, c'est l'inverse de la fonction de répartition.
+- Les quantiles sont équivariants par transformation croissante et robustes à la distance des valeurs extrêmes ; la moyenne n'a aucune de ces deux propriétés.
+- Un quantile conditionnel se lit à valeur fixée du prédicteur ; le quantile marginal mélange toutes les valeurs, le quantile d'une tranche est instable, le quantile ajusté dépend d'une forme choisie.
+- La variation d'un quantile compare deux distributions, sans suivre les mêmes individus.
+:::
+
+## Quiz
+
+1. Pour une loi continue, $Q(0{,}25)$ est la valeur $q$ telle que :
+   a. $F(q) = 0{,}75$ ; b. $F(q) = 0{,}25$ ; c. $q$ est à 25 % de l'étendue.
+2. Le revenu médian est de 40 000 $ ; la médiane du revenu exprimé en milliers de dollars est :
+   a. 40 ; b. impossible à déterminer sans les données ; c. 40 000.
+3. On multiplie par 100 le plus grand score d'un échantillon de 50 scores. Qu'est-ce qui change ?
+   a. La médiane ; b. la moyenne ; c. Q25.
+4. Q10 = 50 et Q90 = 70 à 4 heures. Cela signifie que :
+   a. 80 % des élèves de 4 heures ont un score estimé entre 50 et 70 ; b. on est sûr à 80 % que le vrai Q50 est entre 50 et 70 ; c. 10 % de tous les élèves ont plus de 70.
+5. Le quantile marginal Q90 d'un échantillon :
+   a. décrit les élèves d'une durée donnée ; b. dépend de la répartition des durées dans l'échantillon ; c. est toujours égal au Q90 conditionnel moyen.
+
+::: {.callout-tip collapse="true" title="Réponses du quiz"}
+1. **b.** C'est la définition ($F$ inversée).
+2. **a.** Diviser par 1 000 est une transformation croissante : la médiane suit.
+3. **b.** Seule la moyenne dépend de la valeur du maximum ; la médiane et Q25 dépendent seulement de son rang.
+4. **a.** C'est une description de la dispersion des scores, pas un intervalle de confiance.
+5. **b.** Il mélange toutes les durées.
+:::

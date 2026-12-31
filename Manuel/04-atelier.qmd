@@ -1,0 +1,110 @@
+# Cinq missions dans l'atelier {#sec-atelier}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous pourrez :
+
+1. lire, dans l'application, des seuils, leurs variations et les écarts entre seuils ;
+2. reconnaître sur un échantillon les situations du @sec-modele : déplacement d'un bloc, éventail, asymétrie, courbure ;
+3. comparer moyenne et médiane pour une même durée ;
+4. évaluer la sensibilité de la moyenne et de la médiane à une observation extrême ;
+5. distinguer ce qui relève de l'échantillon et ce qui relève de la population simulée.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Chaque mission pose une question, propose une démarche et se termine par un corrigé dans l'application (« Vérifier mon interprétation ») et dans l'@sec-corriges. Comme les scores sont simulés, on connaît les vrais quantiles de la population : on peut donc séparer le phénomène simulé, les fluctuations de l'échantillon et l'effet du choix entre une droite et une courbe.
+:::
+
+## Préparer l'atelier
+
+Pour reproduire les résultats du manuel, utilisez **240 observations**, la **graine 42**, les durées **3 et 8 heures** et les quantiles **Q10, Q50 et Q90**. Commencez par une **droite**. Les réglages, dans la barre latérale, restent en place quand vous changez de mission ou d'onglet ; ramenez-les à cette configuration si vous souhaitez comparer vos chiffres à ceux du manuel.
+
+Le menu **Mission** change le scénario et la question. **Forme ajustée** change la façon de représenter la relation sur le même échantillon. La case **Afficher les valeurs théoriques** superpose les seuils de la population simulée : ces courbes tiretées servent de référence pour mesurer l'écart entre le modèle ajusté et ce qui a généré les scores. Le bouton **Nouvel échantillon** tire une autre graine.
+
+![L'atelier, mission 1 : la question, le graphique et le tableau des valeurs prédites à 3 et à 8 heures.](images/c4-mission.png){#fig-c4-mission}
+
+::: {.callout-note title="Dans l’application"}
+L'onglet **Atelier** (@fig-c4-mission) a trois sous-onglets. **Lire les courbes** montre le nuage, les courbes quantiles, la moyenne (MCO) et les deux durées choisies, puis un tableau des valeurs prédites, une lecture automatique et le corrigé repliable. **Lire les coefficients** donne les coefficients de chaque quantile et la variation de chaque seuil entre les deux durées. **Vérifier l'ajustement** examine les résidus par zones de durée (@sec-diagnostic). Le bouton **Mission suivante** passe à la mission suivante.
+:::
+
+## Mission 1 · Lire trois seuils
+
+*Question.* À durée d'entraînement comparable, que signifie un score situé près de Q90 ?
+
+1. À 3 heures, relevez Q10, Q50 et Q90. Situez un score de 59 points par rapport à ces trois repères.
+2. Comparez la médiane à 3 et à 8 heures. Faites ensuite la même comparaison pour l'écart Q90 − Q10.
+3. Affichez les quantiles théoriques. Les variations de largeur que vous observez dans l'échantillon se retrouvent-elles dans ces courbes ?
+
+Rédigez une phrase sur le déplacement du centre et une autre sur la dispersion. Indiquez quelle partie de chaque phrase s'appuie sur l'échantillon et laquelle porte sur la simulation.
+
+## Mission 2 · Repérer un éventail
+
+*Question.* L'entraînement plus long s'accompagne-t-il d'un écart plus grand entre les seuils bas et hauts ?
+
+1. Dans **Lire les courbes**, relevez la largeur Q90 − Q10 aux deux durées. Calculez l'augmentation de largeur.
+2. Dans **Lire les coefficients**, comparez la variation de Q10 à celle de Q90 entre 3 et 8 heures. Vérifiez que leur différence donne la même augmentation de largeur, à l'arrondi près.
+3. Changez la graine. Relevez les nouveaux nombres et vérifiez si vous retrouvez un élargissement.
+4. Dans **Distributions conditionnelles**, comparez les densités théoriques à **2 h et 9 h** sur la même échelle de scores. Relevez la largeur Q90 − Q10 à chaque durée. Que montre cette comparaison sur l'éventail dans la population simulée ?
+
+```{r}
+#| label: fig-c4-eventail
+#| fig-cap: "Échantillon simulé en éventail (240 élèves, graine 42). Les seuils du bas et du haut s'écartent vers les durées élevées. Courbes pleines : quantiles ajustés ; tiretés : quantiles théoriques ; trait mixte : moyenne (MCO)."
+#| fig-height: 4.2
+d <- simuler("eventail", N, GR)
+graphique(d, ajuster(d, "droite", c(.1, .5, .9)), "eventail", TRUE, TRUE) + theme_minimal(base_size = 13) +
+  theme(legend.position = "bottom", legend.box = "vertical")
+```
+
+![Le sous-onglet Lire les coefficients pour la mission 2 : les coefficients de chaque quantile et des MCO, et la variation de chaque seuil entre 3 et 8 heures.](images/c4-coef.png){#fig-c4-coef}
+
+Le graphique des variations (@fig-c4-coef) résume la mission : si les trois points étaient à la même hauteur, la distribution se déplacerait d'un bloc ; ici, ils montent nettement de Q10 à Q90. Le **Processus quantile** (@sec-modele) montre comment les coefficients varient de Q5 à Q95.
+
+## Mission 3 · Comparer moyenne et médiane
+
+*Question.* Les scores élevés tirent-ils la moyenne au-dessus de la médiane ?
+
+À 3 heures, calculez la différence moyenne − Q50. Comparez ensuite le demi-intervalle supérieur Q90 − Q50 au demi-intervalle inférieur Q50 − Q10. Refaites les deux calculs à 8 heures. Dans ce scénario, le bruit asymétrique est le même à toutes les durées : c'est un modèle de localisation avec une erreur asymétrique. Les écarts ajustés à 3 et 8 heures peuvent quand même différer à cause de l'échantillonnage.
+
+Décrivez les scores à un collègue qui n'a vu que la droite moyenne. Donnez le signe de l'écart moyenne–médiane et précisez quel côté de la distribution est le plus étendu. L'onglet **Distributions conditionnelles** montre la densité asymétrique de la population.
+
+## Mission 4 · Choisir entre droite et courbe
+
+*Question.* Une droite représente-t-elle bien un effet associé à la durée qui s'atténue ?
+
+Affichez les quantiles théoriques. Avec **Droite**, examinez le milieu et les extrémités du graphique. Dans **Vérifier l'ajustement**, sélectionnez Q50 et relevez, par zone, les pourcentages strictement sous la courbe et ceux au seuil ou en dessous (**Sous + Sur**). Passez à **Courbe quadratique** en gardant le même échantillon. Comparez les écarts par zone et le pseudo-R¹ des deux formes, et expliquez pourquoi le taux global pouvait sembler satisfaisant avec la droite.
+
+```{r}
+#| label: fig-c4-courbure
+#| fig-cap: "Un plafonnement simulé confronté aux droites ajustées. La courbe théorique monte plus vite aux petites durées puis s'aplatit."
+#| fig-height: 4.2
+d <- simuler("courbure", N, GR)
+graphique(d, ajuster(d, "droite", c(.1, .5, .9)), "courbure", TRUE, TRUE) + theme_minimal(base_size = 13) +
+  theme(legend.position = "bottom", legend.box = "vertical")
+```
+
+Réglez ensuite les deux durées sur 2 et 4 heures, puis sur 8 et 10 heures. Avec le modèle quadratique, comparez la variation estimée de Q50 pour ces deux augmentations de deux heures. Une pente unique ferait disparaître cette différence.
+
+## Mission 5 · Ajouter une valeur extrême
+
+*Question.* Dans quelle mesure une observation inhabituelle déplace-t-elle les résumés ?
+
+Revenez à **Droite** et à 3 et 8 heures. Gardez **Q50** et **Afficher la moyenne (MCO)** activés. Décochez **Inclure le point extrême**. Relevez à 8 heures la moyenne et la médiane. Cochez de nouveau la case et comparez les nouvelles valeurs ; la lecture automatique donne les deux variations. Le triangle dans le graphique se situe à 10 heures et 175 points. Les autres observations sont exactement les mêmes.
+
+Expliquez l'écart de sensibilité par le coût des grandes erreurs (@sec-perte), puis distinguez une valeur extrême de $Y$ d'une valeur de $X$ très éloignée du reste des données. Un point loin en $X$ a un fort **levier** et peut contraindre la pente, y compris en régression quantile. Dans cet exercice, on retire un point connu et ajouté volontairement afin d'étudier la sensibilité. Pour une donnée réelle, un retrait demande une justification liée à la mesure ou au protocole.
+
+## Expérimenter après les missions
+
+Choisissez Q5 et Q95 avec seulement 60 observations. Gardez les mêmes durées et changez plusieurs fois de graine. Comparez ces seuils à Q25 et Q75. Consignez un exemple où un quantile extrême change davantage que les seuils centraux. Avec 60 observations, environ trois élèves seulement se trouvent au-delà de Q95 : l'application le signale.
+
+Les deux téléchargements donnent les **données simulées** et les **coefficients des quantiles affichés**. Le tableau à l'écran peut aussi présenter les coefficients des MCO. Dans le fichier des données, `x` est la durée, `y` le score et `point_extreme` signale l'observation ajoutée. Les fichiers utilisent le point-virgule comme séparateur et la virgule décimale ; un tableur français les ouvre directement.
+
+::: {.callout-important title="À retenir"}
+- Lire un seuil, suivre un seuil, comparer deux seuils : les trois gestes répondent à des questions différentes.
+- Un éventail se reconnaît à des variations de seuils qui augmentent de Q10 à Q90 ; une asymétrie, à des demi-intervalles inégaux autour de la médiane.
+- La comparaison d'une droite et d'une courbe se fait sur le même échantillon, avec un diagnostic par zones.
+- Dans la mission 5, le score extrême déplace davantage la moyenne ajustée que la médiane ajustée. Une observation à fort levier peut déplacer les deux.
+:::

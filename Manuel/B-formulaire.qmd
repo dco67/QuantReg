@@ -1,0 +1,51 @@
+# Formulaire {#sec-formulaire}
+
+**Quantile d'une distribution** (@sec-quantiles)
+$$
+Q(\tau) = \min\{\, y : F(y) \ge \tau \,\}.
+$$
+Si la fonction de répartition est continue et strictement croissante, $Q(\tau) = F^{-1}(\tau)$.
+
+**Quantile d'une loi normale** : $Q(\tau) = \mu + \sigma\, z_\tau$, avec $z_{0,10} = -1{,}2816$, $z_{0,25} = -0{,}6745$, $z_{0,50} = 0$, $z_{0,75} = 0{,}6745$, $z_{0,90} = 1{,}2816$, $z_{0,95} = 1{,}6449$.
+
+**Quantile empirique** : la valeur de rang $\lceil n\tau \rceil$ dans l'échantillon ordonné.
+
+**Équivariance par transformation croissante** : $Q_{g(Y)}(\tau) = g\big(Q_Y(\tau)\big)$.
+
+**Perte quantile** (@sec-perte)
+$$
+\rho_\tau(u) = u\,\big(\tau - \mathbb{1}[u < 0]\big) =
+\begin{cases} \tau\, u & u \ge 0 \\ (1-\tau)\,|u| & u < 0 \end{cases}
+$$
+
+**Pente de la perte totale d'une constante** $q$ : $k - n\tau$, où $k$ est le nombre d'observations sous $q$.
+
+**Estimation** (@sec-modele)
+$$
+\big(\hat\beta_0(\tau), \hat\beta_1(\tau)\big) = \arg\min_{b_0, b_1} \sum_{i=1}^{n} \rho_\tau\big(y_i - b_0 - b_1 x_i\big).
+$$
+
+**Modèle de localisation** : $Y = \alpha + \beta x + \varepsilon \implies \beta_1(\tau) = \beta$ et $\beta_0(\tau) = \alpha + Q_\varepsilon(\tau)$.
+
+**Modèle de localisation-échelle** : $Y = \alpha + \beta x + (\gamma_0 + \gamma_1 x)\varepsilon \implies \beta_1(\tau) = \beta + \gamma_1 Q_\varepsilon(\tau)$.
+
+**Modèle quadratique centré** : $Q_\tau = b_0 + b_1(x - c) + b_2(x - c)^2$ ; pente locale $b_1 + 2 b_2 (x - c)$ ; variation entre $x_1$ et $x_2$ : $b_1 (x_2 - x_1) + b_2\big[(x_2 - c)^2 - (x_1 - c)^2\big]$.
+
+**Équivariance des coefficients** : pour $Y' = aY$, $\hat\beta'(\tau) = a\,\hat\beta(\tau)$ si $a > 0$ et $\hat\beta'(\tau) = a\,\hat\beta(1 - \tau)$ si $a < 0$.
+
+**Pseudo-R¹ de Koenker et Machado** (@sec-diagnostic)
+$$
+R^1(\tau) = 1 - \frac{\sum_i \rho_\tau\big(y_i - \hat Q_\tau(Y \mid X=x_i)\big)}{\sum_i \rho_\tau\big(y_i - \hat Q_\tau(Y)\big)}.
+$$
+
+**Scénarios de l'application** (durée $x$ de 1 à 10 heures)
+
+| Scénario | Score simulé | Quantile $\tau$ à la durée $x$ |
+|:---|:---|:---|
+| 1 · Parallèle | $48 + 2{,}4x + 4\varepsilon$ | $48 + 2{,}4x + 4 z_\tau$ |
+| 2 · Éventail | $48 + 2{,}4x + (1 + 1{,}15x)\varepsilon$ | $48 + 2{,}4x + (1 + 1{,}15x) z_\tau$ |
+| 3 · Asymétrie | $48 + 2{,}4x + 6(E - \ln 2)$ | $48 + 2{,}4x + 6\big(-\ln(1-\tau) - \ln 2\big)$ |
+| 4 · Courbure | $48 + 9x - 0{,}45x^2 + 4\varepsilon$ | $48 + 9x - 0{,}45x^2 + 4 z_\tau$ |
+| 5 · Valeur extrême | comme le scénario 1, plus un point à (10 ; 175) | comme le scénario 1 |
+
+: $\varepsilon$ suit une loi normale centrée réduite, $E$ une loi exponentielle de moyenne 1. {#tbl-b-scenarios}

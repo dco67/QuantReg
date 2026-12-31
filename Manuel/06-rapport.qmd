@@ -1,0 +1,95 @@
+# Rédiger l'analyse {#sec-rapport}
+
+```{r}
+#| include: false
+source("_common.R")
+q <- sapply(c(.1, .5, .9), function(t) qaj("eventail", t, X12))
+de <- simuler("eventail", N, GR); pe <- processus(de, "droite", intervalles = TRUE)
+s90 <- pe$rq[pe$rq$terme == "z" & round(pe$rq$tau, 2) == .9, ]; s10 <- pe$rq[pe$rq$terme == "z" & round(pe$rq$tau, 2) == .1, ]
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous pourrez :
+
+1. choisir les quantiles à rapporter selon la question de recherche ;
+2. rédiger un compte rendu de régression quantile qui donne les unités, les durées et le domaine observé ;
+3. distinguer description, inférence et causalité dans une conclusion ;
+4. indiquer ce qu'il faut pour reproduire l'analyse.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Un compte rendu de régression quantile répond à une question sur une partie précise de la distribution : le seuil faible, le centre ou le seuil élevé. Il donne des seuils à des valeurs indiquées du prédicteur, leurs variations et l'écart entre eux, avec leurs unités. Il distingue ce que montrent les estimations, ce que l'incertitude permet d'affirmer, et ce qu'une relation observée ne permet pas de conclure.
+:::
+
+## Partir de la question
+
+Une étude peut s'intéresser au seuil faible si l'enjeu est la maîtrise minimale, à la médiane si elle cherche le résultat typique, ou à un seuil supérieur si elle veut décrire les scores les plus élevés. Rapportez le ou les quantiles qui répondent à cette question, et donnez le domaine observé de $X$ : une droite ajustée de 1 à 10 heures ne dit rien des élèves qui s'entraînent 20 heures.
+
+Décrire des différences de seuils à partir d'une relation observée ne permet pas d'attribuer un effet causal à l'entraînement. Une variable omise, par exemple le niveau initial des élèves, pourrait être associée aux deux variables. Et même dans une expérience, la variation d'un quantile compare des distributions : elle ne dit pas comment chaque élève aurait réagi.
+
+## Exemple de compte rendu
+
+> Nous avons ajusté des droites de régression quantile aux niveaux 0,10, 0,50 et 0,90 sur 240 scores simulés, pour des durées d'entraînement de 1 à 10 heures. À 3 heures, la médiane estimée était de `r f(q[1, 2])` points, et les seuils Q10 et Q90 de `r f(q[1, 1])` et `r f(q[1, 3])` points. À 8 heures, la médiane estimée passait à `r f(q[2, 2])` points et les deux seuils à `r f(q[2, 1])` et `r f(q[2, 3])` points. La médiane était donc plus élevée à 8 heures, et l'intervalle Q10–Q90 s'élargissait de `r f(q[1, 3] - q[1, 1])` à `r f(q[2, 3] - q[2, 1])` points. La pente de Q90, `r f(s90$est)` points par heure (IC à 95 % : `r f(s90$bas)` à `r f(s90$haut)`), était supérieure, dans cet échantillon, à celle de Q10, `r f(s10$est)` (IC : `r f(s10$bas)` à `r f(s10$haut)`). Sur cet échantillon, la variation des scores avec la durée concernait donc à la fois leur centre et leur dispersion.
+
+Dites en quoi les nombres répondent à la question. Une phrase comme « Q90 a une pente de `r f(s90$est)` » reste incomplète tant qu'on ne précise pas la quantité mesurée et son unité. Pour une courbe, indiquer les deux durées et la variation du seuil rend la phrase interprétable.
+
+## Où commence l'inférence ?
+
+Des pentes différentes sur un graphique décrivent des estimations. Évaluer si une différence se retrouverait au-delà de l'échantillon requiert une mesure d'incertitude adaptée au plan de l'étude (@sec-modele). Les estimations de Q10 et Q90 faites sur les mêmes observations sont dépendantes ; une comparaison inférentielle doit en tenir compte. Dans une étude regroupant les élèves par classe, le calcul doit également tenir compte de la dépendance au sein des classes, par exemple par un bootstrap par grappes. On distingue enfin une incertitude **ponctuelle**, à une durée ou à un niveau, et une bande **simultanée** sur une plage de durées ou de niveaux.
+
+## Reproduire l'analyse
+
+Le fichier des données téléchargé dans l'atelier, les réglages de la mission (forme, quantiles, durées) et la graine suffisent pour reproduire les résultats. Le prédicteur de l'application est centré à 5 heures. Les calculs utilisent la fonction `rq()` du package R **quantreg** [@quantreg], avec les erreurs types « nid » pour les intervalles, et `lm()` pour les MCO. Le processus quantile affiche, sur demande, des intervalles ponctuels approximatifs à 95 %. Pour les MCO, il utilise les erreurs types robustes HC3. 
+
+L'exemple suivant reprend la droite de Q90 avec le prédicteur centré de l'application.
+
+```r
+d <- read.csv2("donnees-quantiles.csv")
+d$z <- d$x - 5
+m90 <- quantreg::rq(y ~ z, tau = 0.90, data = d)
+s90 <- summary(m90, se = "nid")$coefficients
+s90[, 1] + outer(s90[, 2], qnorm(c(0.025, 0.975)))
+predict(m90, newdata = data.frame(z = c(3, 8) - 5))
+```
+
+Pour la courbe quadratique, ajoutez `+ I(z^2)` à la formule. Pour plusieurs quantiles à la fois, donnez un vecteur à `tau`, par exemple `tau = c(0.1, 0.5, 0.9)`. Pour les MCO, utilisez `lm()` avec la même formule et les mêmes données.
+
+Les logiciels statistiques courants (Stata avec `qreg`, SAS avec `PROC QUANTREG`, Python avec `statsmodels`) donnent les mêmes coefficients, aux conventions de calcul près lorsque la solution n'est pas unique.
+
+## Une liste de contrôle
+
+- La question porte-t-elle sur un seuil bas, le centre ou un seuil haut ? Les quantiles rapportés y répondent-ils ?
+- Les seuils sont-ils donnés à des valeurs indiquées du prédicteur, avec leurs unités ?
+- La forme (droite, courbe) a-t-elle été vérifiée par zones ?
+- Les intervalles de confiance sont-ils donnés, et la dépendance entre quantiles prise en compte pour les comparaisons ?
+- La conclusion évite-t-elle le vocabulaire causal et individuel (« les élèves forts progressent plus ») ?
+- Le domaine observé de $X$ est-il indiqué ?
+
+## Exercices
+
+1. **(Réflexion)** Pour chacune des questions suivantes, indiquez le quantile à étudier : (a) une politique vise à réduire la proportion d'élèves sous le seuil de réussite ; (b) un club sportif veut savoir si l'entraînement aide ses meilleurs athlètes ; (c) une étude décrit le temps d'attente typique aux urgences.
+2. **(Réflexion)** Réécrivez la phrase « l'entraînement fait progresser les élèves forts de 3,65 points par heure » pour qu'elle soit exacte.
+3. **(App)** Mission 3 (asymétrie), configuration du manuel. Rédigez un compte rendu de trois phrases sur le centre et l'asymétrie à 3 et à 8 heures, en indiquant la mesure de centre utilisée.
+4. **(App)** Mission 4, courbe quadratique. Rédigez deux phrases sur le plafonnement de la médiane, en utilisant les variations entre 2 et 4 heures et entre 8 et 10 heures.
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 1"}
+(a) Un quantile bas (Q10 ou Q25), qui décrit les élèves proches du seuil de réussite. (b) Un quantile haut, Q90 ou Q95, sachant que l'estimation y est moins précise. (c) La médiane, plus représentative qu'une moyenne tirée par quelques attentes très longues.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 2"}
+« Parmi les élèves ayant la même durée d'entraînement, le seuil des 10 % de scores les plus élevés augmente de 3,65 points par heure d'entraînement supplémentaire, dans le domaine de 1 à 10 heures. » On compare des distributions ; on ne parle ni d'effet causal ni de progression individuelle.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 3"}
+Par exemple : « À 3 heures, la médiane estimée était de `r f(qaj("asymetrie", .5, 3))` points et la moyenne de `r f(mco("asymetrie", 3))` ; à 8 heures, `r f(qaj("asymetrie", .5, 8))` et `r f(mco("asymetrie", 8))` points. À chaque durée, l'écart entre Q90 et la médiane était beaucoup plus grand que celui entre la médiane et Q10 : la distribution était étirée vers les scores élevés. Nous décrivons le centre par la médiane, moins sensible à cette queue. »
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 4"}
+« Avec un modèle quadratique, la médiane estimée augmentait de `r f(diff(qaj("courbure", .5, c(2, 4), "courbe")))` points entre 2 et 4 heures, mais seulement de `r f(diff(qaj("courbure", .5, c(8, 10), "courbe")))` points entre 8 et 10 heures. La progression du score médian ralentissait donc fortement aux durées élevées. »
+:::
+
+::: {.callout-important title="À retenir"}
+- Le choix des quantiles découle de la question de recherche.
+- Un bon compte rendu donne des seuils à des valeurs indiquées du prédicteur, leurs variations, leur écart, leurs unités et leurs intervalles de confiance.
+- Une variation de quantile compare des distributions ; elle ne décrit ni un effet causal ni une trajectoire individuelle.
+:::

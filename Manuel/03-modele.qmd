@@ -1,0 +1,211 @@
+# Le modèle de régression quantile {#sec-modele}
+
+```{r}
+#| include: false
+source("_common.R")
+dp <- simuler("parallele", N, GR); de <- simuler("eventail", N, GR)
+pp <- processus(dp, "droite", intervalles = TRUE); pe <- processus(de, "droite", intervalles = TRUE)
+pente <- function(p, t) p$rq[p$rq$terme == "z" & round(p$rq$tau, 2) == t, ]
+ols_p <- function(p) p$ols[p$ols$terme == "z", ]
+e10 <- pente(pe, .1); e90 <- pente(pe, .9); e50 <- pente(pe, .5); eo <- ols_p(pe)
+p10 <- pente(pp, .1); p90 <- pente(pp, .9); po <- ols_p(pp)
+v10 <- 2.4 + 1.15 * qnorm(.1); v90 <- 2.4 + 1.15 * qnorm(.9)
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous pourrez :
+
+1. écrire un modèle linéaire de régression quantile et interpréter ses coefficients pour un niveau $\tau$ ;
+2. distinguer le modèle de localisation, où toutes les pentes sont égales, et le modèle de localisation-échelle, où elles varient avec $\tau$ ;
+3. lire un graphique du processus quantile et le comparer aux MCO ;
+4. énoncer les propriétés d'équivariance des coefficients ;
+5. interpréter un intervalle de confiance d'un coefficient de régression quantile.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Un modèle de régression quantile ajuste une droite (ou une courbe) **distincte pour chaque niveau** $\tau$. Si la durée d'entraînement déplace toute la distribution des scores d'un bloc, toutes les droites ont la même pente, et la pente de la régression des moyennes résume ce déplacement. Dans le scénario en éventail, les pentes augmentent avec $\tau$. Le graphique des pentes en fonction de $\tau$, le **processus quantile**, montre d'un coup d'œil laquelle de ces situations décrit les données.
+:::
+
+## Le modèle linéaire
+
+Le modèle linéaire de régression quantile [@koenker1978] s'écrit
+
+$$
+Q_\tau(Y \mid X = x) = \beta_0(\tau) + \beta_1(\tau)\, x .
+$$ {#eq-modele}
+
+Pour chaque niveau $\tau$, le seuil conditionnel est une fonction linéaire de $x$, avec ses propres coefficients. $\beta_1(0{,}9)$ est la variation de Q90 par unité de $X$, $\beta_1(0{,}5)$ celle de la médiane. On estime chaque paire de coefficients en minimisant la perte $\rho_\tau$ correspondante (@eq-critere). Les coefficients estimés se notent $\hat\beta_0(\tau)$ et $\hat\beta_1(\tau)$, ou $b_0$ et $b_1$.
+
+Dans l'application, le prédicteur est **centré** à 5 heures : on ajuste $b_0 + b_1 (X - 5)$. La constante $b_0$ est alors directement le seuil estimé à 5 heures, une valeur interprétable, alors que la constante d'un modèle non centré serait le seuil à 0 heure, hors des données. La pente ne change pas. Dans le modèle quadratique $b_0 + b_1(X - 5) + b_2(X - 5)^2$, la pente locale à la durée $x$ est $b_1 + 2 b_2(x - 5)$ : pour $b_1 = 4$ et $b_2 = -0{,}4$, elle vaut 4 à 5 heures et 1,6 à 8 heures.
+
+## Le modèle de localisation : un déplacement d'un bloc
+
+Supposons que les scores soient produits par
+
+$$
+Y = \alpha + \beta x + \varepsilon,
+$$
+
+où l'erreur $\varepsilon$ a la même distribution à toutes les durées, de fonction de quantile $Q_\varepsilon$. Alors $Q_\tau(Y \mid x) = \alpha + \beta x + Q_\varepsilon(\tau)$ : **toutes les pentes sont égales** à $\beta$, et seules les constantes diffèrent. La distribution des scores glisse d'un bloc quand $x$ augmente, sans changer de forme. Les droites quantiles sont parallèles, et la droite des moyennes l'est aussi.
+
+C'est le scénario 1 de l'application, avec $\alpha = 48$, $\beta = 2{,}4$ et une erreur normale d'écart type 4. Avec l'échantillon du manuel (240 élèves, graine 42), les pentes estimées valent `r f(p10$est)` pour Q10 et `r f(p90$est)` pour Q90, et `r f(po$est)` pour les MCO : toutes proches de 2,4, aux fluctuations d'échantillonnage près. L'erreur peut aussi être asymétrique (scénario 3) : les droites restent parallèles, mais elles ne sont pas espacées symétriquement autour de la médiane.
+
+## Le modèle de localisation-échelle : un éventail
+
+Supposons maintenant que la dispersion dépende de $x$ :
+
+$$
+Y = \alpha + \beta x + (\gamma_0 + \gamma_1 x)\,\varepsilon .
+$$
+
+Alors $Q_\tau(Y \mid x) = \alpha + \gamma_0 Q_\varepsilon(\tau) + \big(\beta + \gamma_1 Q_\varepsilon(\tau)\big)\, x$. La pente du quantile de niveau $\tau$ est
+
+$$
+\beta_1(\tau) = \beta + \gamma_1\, Q_\varepsilon(\tau).
+$$ {#eq-pente-echelle}
+
+Si $\gamma_1 > 0$, elle augmente avec $\tau$ : les droites s'écartent en éventail. C'est le scénario 2 de l'application, avec $\gamma_0 = 1$, $\gamma_1 = 1{,}15$ et une erreur normale centrée réduite. Les pentes théoriques sont $2{,}4 + 1{,}15 \times (-1{,}2816) = `r fm(v10)`$ pour Q10 et $2{,}4 + 1{,}15 \times 1{,}2816 = `r fm(v90)`$ pour Q90 ; celle de la médiane, et celle de la moyenne, valent 2,4. L'échantillon du manuel donne `r f(e10$est)`, `r f(e50$est)` et `r f(e90$est)`, et `r f(eo$est)` pour les MCO.
+
+La régression des moyennes ne voit ici que la pente du centre. Elle dirait « 2,3 points par heure », alors que les élèves forts progressent de plus de 3,5 points par heure et les élèves faibles d'environ 1 point. En termes de MCO, c'est de l'**hétéroscédasticité** : la variance des erreurs change avec $x$. En régression quantile, c'est un résultat à décrire.
+
+## Le processus quantile
+
+Plutôt que d'ajuster trois quantiles, on peut ajuster une grille de niveaux, par exemple de 0,05 à 0,95 par pas de 0,05, et tracer chaque coefficient en fonction de $\tau$. Ce graphique, le **processus quantile**, est la lecture la plus complète d'une régression quantile [@koenker2001]. On y superpose la valeur des MCO, constante pour tous les niveaux.
+
+```{r}
+#| label: fig-c3-processus
+#| fig-cap: "Pentes estimées de Q5 à Q95 (points et intervalles ponctuels à 95 %), pente des MCO (trait noir et intervalles HC3 en gris) et pente théorique (tireté rouge), pour le scénario parallèle et le scénario en éventail."
+#| fig-height: 3.6
+prep <- function(p, nom, sc) {
+  r <- p$rq[p$rq$terme == "z", ]; r$scen <- nom
+  o <- p$ols[p$ols$terme == "z", ]; o$scen <- nom
+  tg <- seq(.05, .95, by = .01)
+  th <- data.frame(tau = tg, est = sapply(tg, function(t) coef_vrai(t, sc, "droite")[2]), scen = nom)
+  list(r = r, o = o, th = th)
+}
+a <- prep(pp, "Parallèle (localisation)", "parallele"); b <- prep(pe, "Éventail (localisation-échelle)", "eventail")
+r <- rbind(a$r, b$r); o <- rbind(a$o, b$o); th <- rbind(a$th, b$th)
+ggplot(r, aes(tau, est)) +
+  geom_rect(data = o, aes(xmin = -Inf, xmax = Inf, ymin = bas, ymax = haut), inherit.aes = FALSE, fill = "grey75", alpha = .5) +
+  geom_hline(data = o, aes(yintercept = est), color = "grey15") +
+  geom_ribbon(aes(ymin = bas, ymax = haut), fill = "#9ECAE1", alpha = .7) +
+  geom_line(color = bleu) + geom_point(color = bleu, size = 1.6) +
+  geom_line(data = th, aes(tau, est), color = rouge, linetype = "dashed") +
+  facet_wrap(~scen) + labs(x = expression("Niveau " * tau), y = "Pente (points par heure)")
+```
+
+La lecture se fait en trois questions :
+
+- **La courbe est-elle plate ?** Des pentes proches indiquent que les seuils représentés se déplacent à des rythmes comparables.
+- **Monte-t-elle ?** Les seuils élevés progressent davantage que les seuils bas. Leur écart augmente là où ils restent ordonnés. Une courbe qui descend traduit un resserrement dans les mêmes conditions.
+- **Comment les pentes se comparent-elles à celle des MCO ?** Repérez les seuils qui varient plus ou moins vite que la moyenne. Dans un modèle quadratique, cette comparaison des pentes vaut localement à 5 heures.
+
+![L'onglet Processus quantile pour le scénario en éventail, quantiles théoriques affichés.](images/c3-proc.png){#fig-c3-proc}
+
+::: {.callout-note title="Dans l’application"}
+L'onglet **Processus quantile** (@fig-c3-proc) ajuste 19 niveaux, de Q5 à Q95. Chaque coefficient a son panneau. La constante donne le seuil à 5 heures. Avec la courbe quadratique, la pente est locale à 5 heures et le coefficient du carré indique comment cette pente évolue avec la durée.
+
+Cochez **Afficher les valeurs théoriques** pour voir en tireté rouge les coefficients de la population simulée. Pour le scénario de plafonnement, choisissez **Courbe quadratique**. Dans le scénario de la valeur extrême, retirez le point ajouté pour comparer les coefficients à ceux de la population de départ.
+
+Pour afficher les intervalles, ouvrez **Pour aller plus loin**, puis cochez **Afficher les intervalles ponctuels à 95 %**. Le bleu indique les intervalles quantiles (méthode `nid`) et le gris, ceux des MCO (erreurs types robustes HC3) si la moyenne est affichée. Si la méthode `nid` échoue à un niveau, le coefficient reste visible et l'intervalle correspondant est omis.
+:::
+
+## L'incertitude des coefficients
+
+Comme tout estimateur, $\hat\beta_1(\tau)$ varie d'un échantillon à l'autre. Son erreur type dépend de la **densité** des observations autour du quantile visé : là où les observations sont rares, notamment dans les queues, le quantile est mal déterminé. Trois méthodes sont courantes [@koenker2005] :
+
+- les erreurs types « **nid** » de Hendricks et Koenker [-@hendricks1992], qui estiment cette densité localement et tolèrent un éventail ; ce sont celles de l'application ;
+- l'**inversion d'un test de rang**, recommandée pour les échantillons de quelques centaines d'observations ;
+- le **bootstrap**, qui rééchantillonne les observations et refait l'ajustement.
+
+Dans le scénario en éventail, les intervalles à 95 % de l'application sont $[`r fm(e10$bas)` ; `r fm(e10$haut)`]$ pour la pente de Q10, $[`r fm(e90$bas)` ; `r fm(e90$haut)`]$ pour celle de Q90 et $[`r fm(eo$bas)` ; `r fm(eo$haut)`]$ pour les MCO. La différence estimée entre les pentes de Q90 et de Q10 est de `r f(e90$est - e10$est)` points par heure. Les intervalles présentés quantifient l'incertitude de chaque pente prise séparément. Trois précautions :
+
+1. les intervalles peuvent s'élargir aux niveaux extrêmes, où les observations de la queue sont peu nombreuses ;
+2. deux estimations calculées sur les mêmes élèves ne sont pas indépendantes ; pour tester formellement l'égalité de deux pentes, il faut un test qui en tient compte, comme le test de Wald de Koenker et Bassett ;
+3. un intervalle par niveau n'est pas une bande **simultanée** pour tout le processus : sur 19 niveaux, quelques intervalles peuvent manquer la vraie valeur par simple hasard.
+
+## Propriétés d'équivariance
+
+Les coefficients de régression quantile se transforment de façon prévisible [@koenker2005] :
+
+- **Changement d'échelle de $Y$.** Si on exprime les scores en pourcentage du maximum ($Y' = aY$ avec $a > 0$), tous les coefficients sont multipliés par $a$, au même niveau $\tau$. Si $a < 0$ (par exemple un score d'erreurs plutôt que de réussites), le quantile de niveau $\tau$ devient celui de niveau $1 - \tau$ : Q90 des réussites correspond à Q10 des erreurs.
+- **Déplacement.** Ajouter une constante, ou une fonction linéaire de $X$, à $Y$ change la constante ou la pente de la même quantité, à tous les niveaux.
+- **Reparamétrage de $X$.** Centrer ou changer l'unité de $X$ change les coefficients de façon prévisible, comme en MCO, sans changer les valeurs prédites.
+- **Transformation croissante de $Y$.** Si $g$ est croissante, $Q_\tau(g(Y) \mid x) = g\big(Q_\tau(Y \mid x)\big)$ (@eq-equivariance). On peut ajuster un modèle sur le logarithme d'un revenu et revenir aux dollars sans biais, ce que la régression des moyennes ne permet pas.
+
+## Erreurs fréquentes
+
+| Erreur | Correction |
+|:--------------------------|:----------------------------------|
+| Interpréter $\beta_1(0{,}9)$ comme l'effet de $X$ sur les élèves forts | C'est la variation du **seuil** Q90 entre deux distributions conditionnelles, sans suivi des individus. |
+| Conclure à une différence entre deux pentes parce que leurs estimations diffèrent | Il faut tenir compte de l'incertitude et de la dépendance entre les estimations. |
+| Juger une pente « significative » à un niveau extrême avec peu de données | Les intervalles aux niveaux extrêmes sont larges et instables. |
+| Voir l'hétéroscédasticité uniquement comme un défaut | En régression quantile, c'est souvent le résultat principal. |
+| Interpréter la constante d'un modèle non centré | Centrer $X$ sur une valeur observée rend la constante interprétable. |
+
+## Exercices
+
+1. **(Calcul)** Dans un modèle de localisation avec $\alpha = 30$, $\beta = 1{,}5$ et une erreur normale d'écart type 5, donnez Q10, Q50 et Q90 à $x = 10$. Quelles sont les trois pentes ?
+2. **(Calcul)** Avec l'@eq-pente-echelle, calculez la pente de Q25 et de Q75 du scénario en éventail ($z_{0,75} = 0{,}6745$). Que vaut la pente de la moyenne ?
+3. **(Calcul)** Un modèle donne $\hat\beta_1(0{,}9) = 2{,}5$ pour un score sur 50. On convertit les scores en pourcentage (multiplication par 2). Que devient ce coefficient ? Et si on analysait le nombre d'erreurs, $50 - Y$ ?
+4. **(Calcul)** Un modèle quadratique de Q50 donne $b_1 = 4{,}5$ et $b_2 = -0{,}45$ (prédicteur centré à 5 h). Calculez la pente à 2 h et à 9 h, et la variation de Q50 entre 2 et 4 heures.
+5. **(App)** Dans **Processus quantile**, scénario 1 puis scénario 2, valeurs théoriques affichées. Décrivez la forme de la courbe des pentes dans chaque cas. Dans le scénario 2, comparez les pentes estimées de Q10 et de Q90 à celle des MCO.
+6. **(App)** Même onglet, scénario 2. Activez les intervalles ponctuels dans **Pour aller plus loin**. Comparez les résultats avec 60 observations, puis 1 000. Comment évolue la largeur des intervalles disponibles ? La forme générale de la courbe change-t-elle ?
+7. **(Réflexion)** Une étude rapporte que « l'effet du revenu sur les dépenses de santé est trois fois plus grand au 90^e^ centile qu'à la médiane ». Reformulez ce résultat sans parler d'effet sur des personnes.
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 1"}
+À $x = 10$, $\alpha + \beta x = 45$. Q10 $= 45 - 5 \times 1{,}2816 = 38{,}59$ ; Q50 $= 45$ ; Q90 $= 51{,}41$. Les trois pentes valent 1,5 : seules les constantes diffèrent.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 2"}
+Q25 : $2{,}4 - 1{,}15 \times 0{,}6745 = 1{,}62$ ; Q75 : $2{,}4 + 0{,}776 = 3{,}18$. Comme l'erreur normale est centrée, la pente de la moyenne vaut $\beta = 2{,}4$, comme celle de la médiane.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 3"}
+Après conversion en pourcentage, $\hat\beta_1(0{,}9) = 5$, au même niveau. Pour $50 - Y$, le quantile de niveau 0,9 de $Y$ devient celui de niveau 0,1 de $50 - Y$, avec une pente de signe opposé : $-2{,}5$ pour Q10 du nombre d'erreurs.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 4"}
+Pente à $x$ : $4{,}5 - 0{,}9(x - 5)$, soit 7,2 à 2 h et 0,9 à 9 h. Variation de 2 à 4 h : $b_1(4 - 2) + b_2[(4-5)^2 - (2-5)^2] = 9 + (-0{,}45)(1 - 9) = 12{,}6$ points. Ce sont les valeurs théoriques du scénario de courbure ; l'échantillon du manuel donne 12,22 points (@sec-atelier).
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 5"}
+Scénario 1 : courbe à peu près plate autour de 2,4, à l'intérieur ou près de la bande grise des MCO. Scénario 2 : courbe croissante, de `r f(e10$est)` (Q10) à `r f(e90$est)` (Q90) ; la pente estimée de Q10 est plus faible que celle des MCO et celle de Q90 est plus forte.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 6"}
+Avec 60 observations, les intervalles disponibles tendent à être plus larges et la courbe peut être plus irrégulière. Avec 1 000 observations, on s'attend à des intervalles plus étroits. La tendance croissante demeure : c'est une propriété de la population, la largeur des intervalles dépend de l'échantillon.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 7"}
+« Parmi les ménages de même revenu, le seuil des 10 % de dépenses les plus élevées augmente trois fois plus vite avec le revenu que la dépense médiane. » On compare des distributions conditionnelles ; on ne dit pas qu'un ménage donné réagirait ainsi à une hausse de son revenu.
+:::
+
+::: {.callout-important title="À retenir"}
+- Le modèle $Q_\tau(Y \mid x) = \beta_0(\tau) + \beta_1(\tau) x$ a des coefficients propres à chaque niveau $\tau$.
+- Dans un modèle de localisation, toutes les pentes sont égales ; dans un modèle de localisation-échelle, elles varient avec $\tau$.
+- Le processus quantile, comparé aux MCO, montre quelles parties de la distribution la moyenne décrit mal.
+- Les intervalles de confiance s'élargissent aux niveaux extrêmes, et les estimations de différents niveaux ne sont pas indépendantes.
+- Les coefficients suivent les changements d'échelle et les transformations croissantes de $Y$.
+:::
+
+## Quiz
+
+1. Dans un modèle de localisation, la pente de Q90 est :
+   a. plus grande que celle de Q50 ; b. égale à celle de Q50 ; c. impossible à prévoir.
+2. Une courbe de pentes croissante avec $\tau$ indique :
+   a. que la dispersion augmente avec $X$ ; b. que $X$ n'a pas d'effet ; c. une erreur d'estimation.
+3. Les intervalles de confiance du processus quantile sont les plus larges :
+   a. à la médiane ; b. aux niveaux extrêmes ; c. partout pareils.
+4. On multiplie les scores par $-1$. La pente de Q90 devient :
+   a. l'opposé de la pente de Q10 d'origine ; b. l'opposé de la pente de Q90 d'origine ; c. inchangée.
+5. Centrer $X$ à 5 heures change :
+   a. la pente ; b. la constante ; c. les valeurs prédites.
+
+::: {.callout-tip collapse="true" title="Réponses du quiz"}
+1. **b.**
+2. **a.**
+3. **b.**
+4. **a.** Q90 de $-Y$ est l'opposé de Q10 de $Y$.
+5. **b.** La constante devient le seuil à 5 heures ; la pente et les prédictions ne changent pas.
+:::

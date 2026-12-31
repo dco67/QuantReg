@@ -1,0 +1,186 @@
+# La perte quantile {#sec-perte}
+
+```{r}
+#| include: false
+source("_common.R")
+sc <- c(8, 10, 11, 14, 17, 19, 23, 27)
+L <- function(s, t) sum(perte(sc - s, t))
+dc <- simuler("courbure", N, GR); dc$z <- dc$x - 5
+m50 <- suppressWarnings(rq(y ~ z, tau = .5, data = dc)); r50 <- residuals(m50)
+n_sur <- sum(abs(r50) < 1e-7); p_sous <- mean(r50 < -1e-7); p_dessus <- mean(r50 > 1e-7)
+m90 <- suppressWarnings(rq(y ~ z, tau = .9, data = dc)); r90 <- residuals(m90)
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous pourrez :
+
+1. calculer la perte quantile d'une observation et la perte totale d'un ensemble de scores ;
+2. expliquer pourquoi la valeur qui minimise la perte totale est un quantile ;
+3. comparer le critère de la régression quantile à celui des moindres carrés ;
+4. décrire deux propriétés de la solution : la proportion des points sous la courbe et le passage par certaines observations ;
+5. situer la régression quantile parmi les méthodes d'estimation (programmation linéaire, vraisemblance de Laplace asymétrique).
+:::
+
+::: {.callout-important title="Idée centrale"}
+La moyenne est la valeur qui minimise la somme des carrés des écarts ; la médiane, celle qui minimise la somme des écarts absolus. La régression quantile généralise cette idée : pour viser le quantile de niveau $\tau$, elle pénalise une sous-prédiction par $\tau$ et une sur-prédiction par $1 - \tau$. Pour Q90, sous-estimer coûte neuf fois plus cher que surestimer : la solution monte jusqu'à laisser environ 90 % des points en dessous. Avec un prédicteur, on cherche les coefficients de la droite ou de la courbe qui minimisent la somme de ces pertes.
+:::
+
+## Une erreur et deux coûts
+
+Pour une valeur observée $y$ et une valeur proposée $q$, le résidu est $u = y - q$. Une valeur observée supérieure à la proposition donne un résidu positif : la proposition était trop basse. À l'inverse, un point sous la courbe a un résidu négatif. La régression quantile minimise une somme de pertes, et la perte d'une observation vaut
+
+$$
+\rho_\tau(u)=
+\begin{cases}
+\tau\, u & \text{si } u\ge 0,\\
+(1-\tau)\,|u| & \text{si }u<0,
+\end{cases}
+\qquad\text{soit}\qquad \rho_\tau(u) = u\,\big(\tau - \mathbb{1}[u < 0]\big).
+$$ {#eq-rho}
+
+C'est une droite brisée en 0, de pente $\tau$ à droite et $\tau - 1$ à gauche (@fig-c2-rho). À Q90, sous-prédire de 4 points coûte $0{,}90 \times 4 = 3{,}60$ ; sur-prédire de 4 points coûte $0{,}10 \times 4 = 0{,}40$. Cette asymétrie pousse la proposition vers le haut. À Q10, l'asymétrie s'inverse. À Q50, les deux coûts sont égaux à $0{,}5\,|u|$ : minimiser la perte revient à minimiser la somme des écarts absolus.
+
+```{r}
+#| label: fig-c2-rho
+#| fig-cap: "La fonction de perte quantile pour trois niveaux. Pour Q90, la branche de droite (sous-prédiction) monte neuf fois plus vite que celle de gauche."
+#| fig-height: 3.2
+u <- seq(-10, 10, by = .1)
+d <- do.call(rbind, lapply(c(.1, .5, .9), function(t) data.frame(u, rho = perte(u, t), Quantile = qnom(t))))
+ggplot(d, aes(u, rho, color = Quantile)) + geom_line(linewidth = 1.1) +
+  scale_color_manual(values = palette_q[c("Q10", "Q50", "Q90")]) +
+  labs(x = "Résidu u = y − q", y = expression(rho[tau](u)))
+```
+
+## Pourquoi le minimum est un quantile
+
+Considérons une valeur constante $q$ et un ensemble de $n$ scores. Entre deux scores consécutifs, augmenter $q$ d'une unité **ajoute** $1 - \tau$ à la perte de chaque score situé en dessous (il est surestimé d'une unité de plus) et **retire** $\tau$ à la perte de chaque score situé au-dessus. Si $k$ scores sont sous $q$, la pente de la perte totale vaut donc
+
+$$
+k(1 - \tau) - (n - k)\,\tau = k - n\tau .
+$$
+
+Tant que $k < n\tau$, la pente est négative et il faut monter ; dès que $k > n\tau$, elle est positive et il faut redescendre. Le minimum est atteint à la valeur qui laisse environ une proportion $\tau$ des scores en dessous : **le quantile empirique de niveau $\tau$**. Si $n\tau$ est un entier et que les deux scores qui délimitent le minimum sont distincts, la pente est nulle sur tout cet intervalle : tous les points de cet intervalle sont des minimums, ce qui explique les différentes conventions de calcul vues au @sec-quantiles.
+
+Le même raisonnement avec la perte quadratique $(y - q)^2$ conduit à la moyenne : la dérivée de $\sum (y_i - q)^2$ s'annule pour $q = \bar{y}$. Chaque critère définit son propre résumé.
+
+## Un calcul à la main
+
+Les huit scores `r paste(sc, collapse = ", ")` servent de laboratoire. Avec Q90 et un seuil proposé de 15, le score 11 a un résidu de −4 et une perte de 0,40 ; le score 19, un résidu de +4 et une perte de 3,60. Les huit pertes totalisent `r f(L(15, .9))`. Montez le seuil à 27 : tous les scores se retrouvent au seuil ou en dessous, et la perte totale descend à `r f(L(27, .9))`, son minimum. Ici, $n\tau = 7{,}2$ : il faut que plus de 7,2 scores soient au seuil ou en dessous, donc que les huit le soient.
+
+Pour Q50, essayez un seuil de 14, puis de 15,5 et enfin de 17. La perte vaut `r f(L(14, .5))` dans les trois cas. Comme $n\tau = 4$ est entier, toutes les propositions entre les deux scores centraux minimisent la somme. Avec ce très petit effectif, le minimum de Q90 correspond au maximum observé : un quantile extrême change facilement lorsque les quelques observations de la queue changent.
+
+```{r}
+#| label: fig-c2-pertes
+#| fig-cap: "Somme des pertes des huit scores selon le seuil proposé. Le minimum de Q10 est au plus petit score, celui de Q90 au plus grand ; Q50 présente un segment horizontal entre 14 et 17."
+#| fig-height: 3.3
+s <- seq(8, 27, by = .1)
+d <- do.call(rbind, lapply(c(.1, .5, .9), function(t) data.frame(s, L = sapply(s, L, t = t), Quantile = qnom(t))))
+ggplot(d, aes(s, L, color = Quantile)) + geom_line(linewidth = 1.1) +
+  geom_rug(data = data.frame(s = sc), aes(s), inherit.aes = FALSE) +
+  scale_color_manual(values = palette_q[c("Q10", "Q50", "Q90")]) +
+  labs(x = "Seuil proposé", y = "Somme des pertes")
+```
+
+![L'onglet Comprendre le calcul, avec Q90 et un seuil de 15.](images/c2-calcul.png){#fig-c2-calcul}
+
+::: {.callout-note title="Dans l’application"}
+L'onglet **Comprendre le calcul** (@fig-c2-calcul) reprend les huit scores. Choisissez le quantile visé et déplacez le **seuil proposé** : le tableau donne le résidu et la perte de chaque score, les cartes donnent la perte totale et le nombre de scores sous le seuil. Le graphique du haut montre la perte totale pour tous les seuils, avec votre proposition en orangé ; celui du bas, la fonction $\rho_\tau$. Le texte sous les graphiques calcule $n\tau$ et signale quand le minimum est un intervalle.
+:::
+
+## Du seuil constant à une courbe
+
+Lorsque $X$ entre dans le modèle, on remplace le seuil constant $q$ par une prédiction $q(x_i) = b_0 + b_1 x_i$ pour chaque élève. Pour Q90, l'estimation cherche les coefficients qui minimisent
+
+$$
+\sum_{i=1}^{n} \rho_{0,90}\big(y_i - b_0 - b_1 x_i\big),
+$$ {#eq-critere}
+
+alors que les moindres carrés ordinaires (MCO) minimisent $\sum_i (y_i - b_0 - b_1 x_i)^2$. Une erreur deux fois plus grande donne une perte deux fois plus grande du même côté du seuil quantile, alors qu'elle quadruple sa contribution au critère des MCO. C'est ce qui rend les MCO sensibles aux grandes erreurs, et la régression quantile plus robuste à des valeurs extrêmes de $Y$.
+
+Ce problème a été posé par Koenker et Bassett [-@koenker1978]. Il n'a pas de formule explicite comme les MCO, mais il s'écrit comme un problème de **programmation linéaire**, que des algorithmes efficaces résolvent exactement [@koenker2005].
+
+## Deux propriétés de la solution
+
+**La proportion des points sous la courbe.** Le raisonnement sur la pente s'étend aux droites : à la solution, la proportion des observations strictement sous la courbe est au plus $\tau$, et la proportion au-dessous ou sur la courbe est au moins $\tau$. Le taux global des points sous la courbe est donc proche de $\tau$ **par construction**, quelle que soit la qualité du modèle. Un diagnostic doit regarder ailleurs (@sec-diagnostic).
+
+**Le passage par des observations.** La solution d'un problème de programmation linéaire se situe à un sommet : une droite de régression quantile passe exactement par au moins deux observations, une courbe quadratique par au moins trois. Dans le scénario de courbure (240 élèves, graine 42), la droite de Q50 passe exactement par `r n_sur` élèves ; `r pct(p_sous)` des élèves sont strictement en dessous et `r pct(p_dessus)` au-dessus. C'est pourquoi le diagnostic de l'application compte à part les points « sur la courbe ».
+
+## Pour aller plus loin : la loi de Laplace asymétrique
+
+Minimiser $\sum \rho_\tau(u_i)$ revient à maximiser la vraisemblance d'un modèle où les erreurs suivent une **loi de Laplace asymétrique**, de densité proportionnelle à $\exp\{-\rho_\tau(u)/\sigma\}$. De même, les MCO maximisent la vraisemblance d'erreurs normales. Ce lien ne veut pas dire que les erreurs réelles suivent cette loi ; il sert surtout de point de départ à la régression quantile bayésienne [@yu2001].
+
+## Erreurs fréquentes
+
+| Erreur | Correction |
+|:--------------------------|:----------------------------------|
+| Croire que Q90 pénalise davantage les points au-dessus de la courbe parce qu'ils sont « au-dessus » | Il pénalise davantage les **sous-prédictions** (résidus positifs), ce qui fait monter la courbe. |
+| S'attendre à une formule fermée comme pour les MCO | La solution s'obtient par programmation linéaire. |
+| Prendre un taux global de 90 % sous Q90 comme preuve d'un bon modèle | Ce taux est obtenu par construction ; il faut l'examiner par zones de $X$. |
+| S'étonner que plusieurs points soient exactement sur la courbe | C'est une propriété de la solution : au moins autant de points que de coefficients. |
+| Penser que la médiane minimise la somme des carrés | La somme des carrés est minimisée par la moyenne ; la médiane minimise la somme des écarts absolus. |
+
+## Exercices
+
+1. **(Calcul)** Pour $\tau = 0{,}25$, calculez $\rho_\tau(u)$ pour $u = -8, -2, 0, 3, 10$.
+2. **(Calcul)** Avec les huit scores du chapitre et $\tau = 0{,}25$, calculez la perte totale pour un seuil de 10 et pour un seuil de 11. Lequel est préférable ? Où se trouve le minimum ?
+3. **(Calcul)** Combien de scores doivent se trouver strictement sous le seuil optimal pour Q75 avec $n = 20$ ? Le minimum est-il unique ?
+4. **(Calcul)** Pour les cinq valeurs 2, 3, 5, 9, 21, montrez que la valeur qui minimise la somme des écarts absolus est 5, et celle qui minimise la somme des carrés est 8. Laquelle change si on remplace 21 par 210 ?
+5. **(App)** Dans **Comprendre le calcul**, choisissez Q10. Déplacez le seuil de 8 à 27 : où est le minimum ? Combien de scores sont alors sous le seuil ?
+6. **(App)** Dans **Atelier > Vérifier l'ajustement**, scénario 4 (courbure), droite, Q50. Combien d'élèves sont « sur la courbe » ? Passez à la courbe quadratique : combien sont-ils maintenant ? Expliquez.
+7. **(Réflexion)** Pourquoi le taux global des points sous la courbe ne permet-il pas de juger si la forme du modèle est correcte ?
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 1"}
+$\rho_{0,25}(-8) = 0{,}75 \times 8 = 6$ ; $\rho(-2) = 1{,}5$ ; $\rho(0) = 0$ ; $\rho(3) = 0{,}25 \times 3 = 0{,}75$ ; $\rho(10) = 2{,}5$.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 2"}
+Seuil 10 : perte `r f(L(10, .25))` ; seuil 11 : perte `r f(L(11, .25))`. Comme $n\tau = 2$ est entier, la perte est constante entre le deuxième et le troisième score, 10 et 11 : les deux seuils sont des minimums, ainsi que toute valeur entre eux.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 3"}
+$n\tau = 15$ : la pente est négative tant que moins de 15 scores sont sous le seuil et positive au-delà. Le minimum est atteint pour tout seuil entre le 15^e^ et le 16^e^ score ; il n'est pas unique (sauf si ces deux scores sont égaux).
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 4"}
+La médiane, 5, minimise les écarts absolus ; la moyenne, $40/5 = 8$, minimise les carrés. Avec 210, la médiane reste 5, mais la moyenne passe à $229/5 = 45{,}8$.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 5"}
+Avec Q10, $n\tau = 0{,}8$ : le minimum est au plus petit score, 8, avec une perte totale de `r f(L(8, .1))`. Aucun score n'est strictement sous le seuil ; un score est au seuil.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 6"}
+Avec la droite, `r n_sur` élèves sont sur la courbe ; avec la courbe quadratique, trois. La solution passe par au moins autant d'observations que le modèle a de coefficients : deux pour une droite, trois pour une parabole.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 7"}
+La solution laisse environ une proportion $\tau$ des points sous la courbe quelle que soit la forme choisie : c'est une conséquence du critère, pas un signe d'adéquation. Une droite mal adaptée peut avoir trop de points au-dessus au centre et trop en dessous aux extrémités, avec un taux global correct (@sec-diagnostic).
+:::
+
+::: {.callout-important title="À retenir"}
+- La perte quantile $\rho_\tau$ pénalise une sous-prédiction par $\tau$ et une sur-prédiction par $1 - \tau$.
+- La valeur constante qui minimise la perte totale est le quantile empirique de niveau $\tau$ ; la moyenne minimise les carrés, la médiane les écarts absolus.
+- Avec un prédicteur, on minimise la somme des pertes par programmation linéaire ; la solution passe par au moins autant d'observations que de coefficients.
+- Le taux global de points sous la courbe est proche de $\tau$ par construction.
+:::
+
+## Quiz
+
+1. Pour Q75, une sous-prédiction de 4 points coûte :
+   a. 1 ; b. 3 ; c. 4.
+2. La valeur qui minimise $\sum |y_i - q|$ est :
+   a. la moyenne ; b. la médiane ; c. le mode.
+3. Avec $n = 30$ et $\tau = 0{,}9$, la pente de la perte totale est nulle entre deux scores lorsque le nombre de scores sous le seuil vaut :
+   a. 3 ; b. 27 ; c. 30.
+4. Une droite de régression quantile passe exactement par :
+   a. aucune observation, en général ; b. au moins deux observations ; c. toutes les observations du quantile.
+5. Une grande erreur de 20 points pèse, par rapport à une erreur de 10 points :
+   a. deux fois plus en régression quantile et quatre fois plus en MCO ; b. quatre fois plus dans les deux ; c. autant dans les deux.
+
+::: {.callout-tip collapse="true" title="Réponses du quiz"}
+1. **b.** $0{,}75 \times 4 = 3$.
+2. **b.**
+3. **b.** $n\tau = 27$.
+4. **b.** Au moins autant d'observations que de coefficients.
+5. **a.**
+:::

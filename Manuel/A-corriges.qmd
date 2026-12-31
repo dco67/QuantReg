@@ -1,0 +1,73 @@
+# Corrigés des missions {#sec-corriges}
+
+```{r}
+#| include: false
+source("_common.R")
+q <- function(s, t, x = X12, ...) qaj(s, t, x, ...)
+p1 <- sapply(c(.1, .5, .9), q, s = "parallele"); p2 <- sapply(c(.1, .5, .9), q, s = "eventail")
+p3 <- sapply(c(.1, .5, .9), q, s = "asymetrie"); m3 <- mco("asymetrie", X12)
+dc <- simuler("courbure", N, GR)
+zones <- function(fo) {
+  m <- ajuster(dc, fo, .5)
+  r <- dc$y - predict(m$quantiles[[1]], transform(dc, z = x - 5))
+  blocs <- c(list(Global = r), split(r, cut(dc$x, c(1, 4, 7, 10), include.lowest = TRUE)))
+  t(vapply(blocs, function(u) 100 * c(sous = mean(u < -1e-7), cumule = mean(u <= 1e-7)), numeric(2)))
+}
+zd <- zones("droite"); zc <- zones("courbe")
+r1d <- pseudo_R1(dc, "droite", .5)["R1"]; r1c <- pseudo_R1(dc, "courbe", .5)["R1"]
+g24 <- diff(q("courbure", .5, c(2, 4), "courbe")); g810 <- diff(q("courbure", .5, c(8, 10), "courbe"))
+mo <- c(mco("extreme", 8, point = FALSE), mco("extreme", 8)); me <- c(q("extreme", .5, 8, point = FALSE), q("extreme", .5, 8))
+lt1 <- quantile_vrai(5, .9, "parallele") - quantile_vrai(5, .1, "parallele")
+```
+
+Les valeurs ci-dessous se rapportent à la configuration décrite au début du @sec-atelier : 240 observations, graine 42, droite, durées 3 et 8 heures. Les différences sont calculées avant arrondi.
+
+| Mission et quantité | 3 h | 8 h |
+|:--------------------|----:|----:|
+| 1 · Q50 | `r f(p1[1, 2])` | `r f(p1[2, 2])` |
+| 1 · Q90 − Q10 | `r f(p1[1, 3] - p1[1, 1])` | `r f(p1[2, 3] - p1[2, 1])` |
+| 2 · Q10 | `r f(p2[1, 1])` | `r f(p2[2, 1])` |
+| 2 · Q50 | `r f(p2[1, 2])` | `r f(p2[2, 2])` |
+| 2 · Q90 | `r f(p2[1, 3])` | `r f(p2[2, 3])` |
+| 2 · Q90 − Q10 | `r f(p2[1, 3] - p2[1, 1])` | `r f(p2[2, 3] - p2[2, 1])` |
+| 3 · Moyenne | `r f(m3[1])` | `r f(m3[2])` |
+| 3 · Q50 | `r f(p3[1, 2])` | `r f(p3[2, 2])` |
+| 3 · Q90 − Q50 | `r f(p3[1, 3] - p3[1, 2])` | `r f(p3[2, 3] - p3[2, 2])` |
+| 3 · Q50 − Q10 | `r f(p3[1, 2] - p3[1, 1])` | `r f(p3[2, 2] - p3[2, 1])` |
+
+: Valeurs de référence des missions 1 à 3. {#tbl-a-ref}
+
+## Missions 1 à 3
+
+**1.** À 3 heures, 59 points se situent entre la médiane (`r f(p1[1, 2])`) et Q90 (`r f(p1[1, 3])` points). Le tableau permet de situer l'observation entre deux seuils ; pour un rang plus précis, il faudrait des quantiles intermédiaires. La médiane monte d'environ `r f(p1[2, 2] - p1[1, 2])` points. La largeur estimée change peu par rapport à ce déplacement. Dans la simulation, la largeur théorique est constante et vaut $2 \times 4 \times 1{,}2816 = `r fm(lt1)`$ points : c'est un modèle de localisation.
+
+**2.** En allant de 3 à 8 heures, Q10 augmente de `r f(p2[2, 1] - p2[1, 1])` points et Q90 de `r f(p2[2, 3] - p2[1, 3])` points. L'écart entre ces deux variations est de `r f((p2[2, 3] - p2[1, 3]) - (p2[2, 1] - p2[1, 1]))` points, ce qui correspond à l'augmentation de la largeur Q90 − Q10. Avec une autre graine, les nombres varient. Dans la population simulée, la largeur théorique vaut `r f(quantile_vrai(2, .9, 'eventail') - quantile_vrai(2, .1, 'eventail'))` points à 2 h et `r f(quantile_vrai(9, .9, 'eventail') - quantile_vrai(9, .1, 'eventail'))` points à 9 h. À 9 h, les seuils bas et hauts sont plus éloignés sur la même échelle de scores.
+
+**3.** La moyenne dépasse la médiane d'environ `r f(m3[1] - p3[1, 2])` points à 3 heures et `r f(m3[2] - p3[2, 2])` point à 8 heures. Le demi-intervalle supérieur est nettement plus étendu que le demi-intervalle inférieur. Dans la population simulée, l'écart moyenne–médiane est constant et vaut $6(1 - \ln 2) \approx 1{,}84$ point. Les valeurs ajustées rendent compte de la même direction générale, avec un écart variable d'un échantillon à l'autre.
+
+## Mission 4 · Ajustement local
+
+| Zone | Droite, sous | Droite, sous + sur | Courbe, sous | Courbe, sous + sur |
+|:-----|-------------:|-------------------:|-------------:|-------------------:|
+| Global | `r f(zd[1, 1], 1)` % | `r f(zd[1, 2], 1)` % | `r f(zc[1, 1], 1)` % | `r f(zc[1, 2], 1)` % |
+| 1 à 4 h | `r f(zd[2, 1], 1)` % | `r f(zd[2, 2], 1)` % | `r f(zc[2, 1], 1)` % | `r f(zc[2, 2], 1)` % |
+| > 4 à 7 h | `r f(zd[3, 1], 1)` % | `r f(zd[3, 2], 1)` % | `r f(zc[3, 1], 1)` % | `r f(zc[3, 2], 1)` % |
+| > 7 à 10 h | `r f(zd[4, 1], 1)` % | `r f(zd[4, 2], 1)` % | `r f(zc[4, 1], 1)` % | `r f(zc[4, 2], 1)` % |
+
+: Pourcentages strictement sous Q50 (« Sous ») et au seuil ou en dessous (« Sous + Sur »). Les valeurs cumulées sont calculées avant arrondi. {#tbl-a-zones}
+
+Avec la droite, les proportions globales encadrent 50 %, alors que la proportion sous Q50 tombe à `r f(zd[3, 1], 1)` % dans la zone centrale. La droite y sous-estime la médiane et la surestime dans les zones aux extrémités. La courbe réduit ces écarts locaux. Le pseudo-R¹ de Q50 passe de `r f(r1d, 3)` à `r f(r1c, 3)`.
+
+
+Avec la courbe quadratique, le gain associé à deux heures de plus est de **`r f(g24)` points** entre 2 et 4 heures, et de **`r f(g810)` points** entre 8 et 10 heures. C'est une façon de rendre le plafonnement visible dans un compte rendu.
+
+## Mission 5 · Sensibilité au point ajouté
+
+| Estimation à 8 h | Sans le point | Avec le point | Variation |
+|:-----------------|--------------:|--------------:|----------:|
+| Moyenne (MCO) | `r f(mo[1])` | `r f(mo[2])` | `r fs(diff(mo))` |
+| Médiane | `r f(me[1])` | `r f(me[2])` | `r fs(diff(me))` |
+
+: Effet du point ajouté à (10 ; 175) sur les estimations à 8 heures. {#tbl-a-extreme}
+
+La moyenne bouge environ `r round(abs(diff(mo) / diff(me)))` fois plus que la médiane dans cette expérience. Les MCO donnent un poids plus grand aux grands résidus dans leur critère au carré, alors que la perte médiane croît linéairement avec la taille du résidu. Avec d'autres données ou un point placé plus loin en $X$, l'ampleur des deux variations pourrait être différente.

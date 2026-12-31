@@ -1,0 +1,28 @@
+# Préface {.unnumbered}
+
+```{r}
+#| include: false
+source("_common.R")
+```
+
+Deux élèves s'entraînent cinq heures pour un test de raisonnement. L'un obtient un score ordinaire, l'autre un score très élevé. Si l'on observe des centaines d'élèves, une question naturelle consiste à demander comment **le score moyen** évolue avec la durée d'entraînement. Une autre consiste à demander comment évoluent **les seuils de scores faibles, médians et élevés**. Ces questions peuvent recevoir des réponses différentes sur les mêmes données. La régression des moindres carrés répond à la première ; la **régression quantile**, proposée par Koenker et Bassett [-@koenker1978], répond à la seconde.
+
+Ce manuel accompagne l'application [**Régression quantile**](`r APP`). Les exemples suivent des élèves fictifs, avec des durées allant de 1 à 10 heures et des scores sur une échelle ouverte. La simulation permet de connaître la forme des quantiles dans la population qui génère les données. On peut donc distinguer ce qui relève du phénomène simulé, des fluctuations d'un échantillon et du choix de la forme du modèle.
+
+## À qui s'adresse ce manuel ?
+
+Il suffit de savoir lire un nuage de points et interpréter la pente d'une droite de régression. Les chapitres 1 à 3 présentent la théorie : la notion de quantile conditionnel, la perte quantile qui permet de l'estimer, et le modèle de régression quantile avec son processus et ses intervalles de confiance. Le chapitre 4 propose cinq missions guidées dans l'application ; les chapitres 5 et 6 portent sur le diagnostic et la rédaction, et s'adressent aussi aux personnes qui souhaitent réemployer la méthode dans une analyse de données.
+
+## Trois gestes à maîtriser
+
+1. Fixer une durée et lire une courbe **verticalement** pour obtenir un seuil.
+2. Suivre **le même quantile** entre deux durées pour exprimer le déplacement de ce seuil.
+3. Mesurer **l'écart entre deux quantiles** à une même durée, puis comparer cet écart à différentes durées.
+
+## Comment travailler avec le manuel ?
+
+Chaque chapitre commence par ses objectifs et son idée centrale, et se termine par les erreurs fréquentes, des exercices avec solutions repliées, une synthèse « À retenir » et un court quiz. Les exercices sont de trois types : **(Calcul)** se fait à la main à partir des formules du chapitre ; **(App)** se fait dans l'application ; **(Réflexion)** demande un raisonnement sans calcul. Les encadrés **Dans l'application** décrivent l'onglet correspondant.
+
+Pour retrouver exactement les nombres du manuel, utilisez la configuration de départ de l'application : 240 observations, graine 42, droite, durées 3 et 8 heures, quantiles Q10, Q50 et Q90. Pour chaque mission, consignez une prédiction qualitative avant de changer un réglage, relevez ensuite deux ou trois nombres qui permettent de trancher, et ouvrez enfin **Vérifier mon interprétation**. L'onglet **Comprendre le calcul** constitue un laboratoire indépendant et peut être utilisé dès le début d'un cours.
+
+L'@sec-corriges donne les corrigés chiffrés des missions, l'@sec-formulaire rassemble les formules et l'@sec-glossaire les définitions.

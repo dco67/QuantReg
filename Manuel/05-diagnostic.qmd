@@ -1,0 +1,150 @@
+# Vérifier l'ajustement {#sec-diagnostic}
+
+```{r}
+#| include: false
+source("_common.R")
+dc <- simuler("courbure", N, GR)
+zones <- function(fo, t = .5) {
+  m <- ajuster(dc, fo, t); r <- dc$y - predict(m$quantiles[[1]], transform(dc, z = x - 5))
+  z <- cut(dc$x, c(1, 4, 7, 10), include.lowest = TRUE)
+  list(z = 100 * tapply(r < -1e-7, z, mean), g = 100 * mean(r < -1e-7))
+}
+zd <- zones("droite"); zc <- zones("courbe")
+r1 <- function(s, fo, t) pseudo_R1(simuler(s, N, GR), fo, t)
+cd <- r1("courbure", "droite", .5); cc <- r1("courbure", "courbe", .5)
+pd <- r1("parallele", "droite", .5); pc <- r1("parallele", "courbe", .5)
+```
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous pourrez :
+
+1. examiner les résidus d'une régression quantile par zones du prédicteur ;
+2. expliquer pourquoi le taux global des points sous la courbe ne suffit pas ;
+3. calculer et interpréter le pseudo-R¹ de Koenker et Machado ;
+4. repérer et interpréter un croisement de courbes quantiles ;
+5. décrire comment comparer des modèles en vue de la prédiction.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Si la courbe de Q50 est bien choisie, environ la moitié des scores doivent se trouver sous elle **à chaque durée**, pas seulement en moyenne. Le taux global est proche de la cible par construction. Des écarts systématiques entre zones peuvent signaler une forme mal choisie. Le pseudo-R¹ mesure la réduction relative de la perte quantile. Sur les mêmes données et pour le même quantile, il ne diminue pas lorsqu'on ajoute un terme au modèle.
+:::
+
+## Regarder la position des observations
+
+Pour Q90, il faut s'attendre à ce que la majorité des résidus soient négatifs, puisque le seuil est haut. La cible d'un modèle bien spécifié est d'avoir environ 90 % des scores sous le seuil **à chaque valeur de $X$**. On vérifie cette idée par zones, car il y a peu d'observations à chaque durée exacte.
+
+Dans **Vérifier l'ajustement**, la ligne horizontale à zéro représente la courbe quantile après soustraction de la prédiction. Les résidus négatifs correspondent aux scores sous le seuil, les résidus positifs aux scores au-dessus. Quelques points se trouvent exactement sur la courbe : la solution passe par au moins autant d'observations que de coefficients (@sec-perte). Ils sont comptés dans la colonne « Sur la courbe (%) ». Comparez la cible à deux proportions, celle des scores strictement sous la courbe et celle des scores au seuil ou en dessous, obtenue en additionnant « Sous » et « Sur ».
+
+## Pourquoi diviser selon $X$ ?
+
+Supposons qu'avec Q50, les proportions sous la courbe soient 60 %, 30 % et 60 % dans trois zones de même taille. Le taux global serait de 50 %. Pourtant, dans la zone centrale, la majorité des points sont **au-dessus** de la courbe : la médiane ajustée y est trop basse. Aux extrémités, elle est trop haute.
+
+C'est exactement ce qui se produit avec une droite dans le scénario de courbure (mission 4). Avec l'échantillon du manuel, les pourcentages de scores sous la droite de Q50 sont `r f(zd$z[1])` %, `r f(zd$z[2])` % et `r f(zd$z[3])` % dans les zones de 1 à 4 heures, de 4 à 7 heures et de 7 à 10 heures, pour un taux global de `r f(zd$g)` %. La droite passe sous le « ventre » de la courbe au centre et au-dessus aux extrémités. Avec la courbe quadratique, ils deviennent `r f(zc$z[1])` %, `r f(zc$z[2])` % et `r f(zc$z[3])` %.
+
+![Le diagnostic de la droite de Q50 dans le scénario de courbure : cartes du pseudo-R¹, résidus selon la durée et tableau par zones.](images/c5-diag.png){#fig-c5-diag}
+
+Les zones sont des résumés descriptifs. Leurs frontières, leur effectif et les fluctuations de l'échantillon influencent les pourcentages : avec 80 élèves par zone, un écart de 5 points peut relever du hasard. Regardez la taille de l'écart, sa cohérence avec le nuage de résidus et sa répétition lorsque vous changez de graine. Quand vous comparez deux modèles, gardez les données et la cible de quantile fixes.
+
+## Le pseudo-R¹
+
+En MCO, le $R^2$ compare la somme des carrés des résidus du modèle à celle du modèle sans prédicteur, qui prédit la moyenne pour tous. Koenker et Machado [-@koenker1999] proposent l'équivalent pour la régression quantile. Soit $V(\tau)$ la perte totale du modèle et $\tilde V(\tau)$ celle du modèle sans prédicteur, qui prédit le quantile marginal de niveau $\tau$ pour tous :
+
+$$
+R^1(\tau) = 1 - \frac{V(\tau)}{\tilde V(\tau)} = 1 - \frac{\sum_i \rho_\tau\big(y_i - \hat Q_\tau(Y \mid X=x_i)\big)}{\sum_i \rho_\tau\big(y_i - \hat Q_\tau(Y)\big)} .
+$$ {#eq-r1}
+
+$R^1$ est compris entre 0 et 1 et mesure la réduction **relative** de la perte due au prédicteur, **pour un niveau donné**. Dans le scénario de courbure, pour Q50, il vaut `r f(cd["R1"], 3)` avec la droite et `r f(cc["R1"], 3)` avec la courbe ; dans le scénario parallèle, où la vraie relation est linéaire, il passe seulement de `r f(pd["R1"], 3)` à `r f(pc["R1"], 3)`.
+
+Deux précautions. Comme le $R^2$, $R^1$ ne diminue jamais quand on ajoute un terme : une courbe a toujours une perte au plus égale à celle de la droite. Un gain minime, comme dans le scénario parallèle, ne justifie pas une forme plus complexe. Ensuite, $R^1$ est local : il peut être élevé pour Q50 et faible pour Q90, et il ne se compare pas directement à un $R^2$ de MCO.
+
+::: {.callout-note title="Dans l’application"}
+Dans **Atelier > Vérifier l'ajustement** (@fig-c5-diag), choisissez le **quantile à examiner**. Deux cartes donnent le pseudo-R¹ de la droite et de la courbe, la forme active étant encadrée. Le graphique montre les résidus selon la durée, avec les frontières des trois zones en pointillé. Le tableau donne, pour l'ensemble et pour chaque zone, l'effectif et les pourcentages sous la courbe, sur la courbe et au-dessus.
+:::
+
+## Quand des courbes se croisent
+
+Pour une même durée, Q90 doit être supérieur ou égal à Q10. Or chaque quantile est ajusté séparément, et rien ne contraint les courbes estimées à rester ordonnées. L'application détecte les inversions entre les quantiles affichés sur tout le domaine de 1 à 10 heures, y compris entre deux points de la grille du graphique, et l'indique sous le graphique. Une inversion rend incohérente la lecture conjointe des deux courbes à la durée concernée. Elle apparaît surtout aux bords du domaine, entre des quantiles voisins, ou avec de petits échantillons et des formes flexibles.
+
+Cherchez d'abord où survient le croisement, puis examinez le nuage et les modèles à cet endroit. En recherche, des méthodes conjointes ou de **réarrangement** permettent d'imposer l'ordre des quantiles [@chernozhukov2010] ; leur usage suppose de préciser les conditions de l'analyse et le type de correction.
+
+## Apprécier la performance prédictive
+
+Les taux et le pseudo-R¹ de l'application sont calculés sur les observations qui ont servi à ajuster la courbe. Une courbe flexible peut épouser des particularités de cet échantillon. Pour comparer des modèles en vue de la prédiction, estimez-les sur des données d'apprentissage et calculez la **perte quantile moyenne** sur des observations séparées, ou par validation croisée. Comparez les modèles au même quantile, avec les mêmes observations de validation, et examinez aussi la calibration locale et la lisibilité de la forme. Évitez d'extrapoler une courbe au-delà des durées observées, surtout lorsqu'elle contient un terme quadratique.
+
+La normalité des résidus n'est pas une condition de la régression quantile. L'analyse des signes des résidus en fonction de $X$ répond directement à la question de l'ajustement de la courbe pour le seuil visé.
+
+## Erreurs fréquentes
+
+| Erreur | Correction |
+|:--------------------------|:----------------------------------|
+| Conclure que le modèle est bon parce que 50 % des points sont sous la médiane ajustée | Ce taux est obtenu par construction ; examinez-le par zones. |
+| Choisir la courbe parce que son pseudo-R¹ est plus élevé | Il peut rester stable ou augmenter avec un terme de plus. Examinez aussi les écarts par zone et, pour la prédiction, la perte sur des données de validation. |
+| Comparer le pseudo-R¹ d'une régression quantile au $R^2$ des MCO | Les deux mesurent des réductions de pertes différentes. |
+| Interpréter deux courbes qui se croisent | Une inversion rend la lecture conjointe incohérente à cet endroit. |
+| Exiger des résidus normaux | Ce n'est pas une condition de la méthode. |
+
+## Exercices
+
+1. **(Calcul)** Pour Q90, trois zones de même taille ont 84 %, 96 % et 90 % des scores sous la courbe. Que vaut le taux global ? Que suggère chaque zone ?
+2. **(Calcul)** Un modèle a une perte totale de 380 pour Q50, et le modèle sans prédicteur une perte de 950. Calculez le pseudo-R¹. Une courbe donne une perte de 372 : que vaut son pseudo-R¹ ?
+3. **(Calcul)** Pourquoi le pseudo-R¹ ne peut-il pas être négatif pour un modèle qui contient une constante ?
+4. **(App)** Mission 4, Q50. Relevez le tableau par zones avec la droite puis avec la courbe. Changez trois fois de graine et notez chaque fois la zone centrale avec la droite. Le déséquilibre se répète-t-il ?
+5. **(App)** Mission 1, Q90. Comparez le pseudo-R¹ de la droite et celui de la courbe. La courbe est-elle justifiée ?
+6. **(App)** Mission 2, 60 observations, quantiles Q5, Q10, Q90 et Q95, courbe quadratique. Le message « Courbes croisées » apparaît-il ? Changez plusieurs fois de graine et repérez sur le graphique où les courbes se croisent.
+7. **(Réflexion)** Un collègue choisit entre une droite et une courbe en comparant le pourcentage global des points sous Q90. Expliquez-lui pourquoi ce critère ne peut pas trancher, et proposez-en deux autres.
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 1"}
+Taux global : $(84 + 96 + 90)/3 = 90$ %. Dans la première zone, trop de points sont au-dessus (16 % au lieu de 10 %) : la courbe y est trop basse. Dans la deuxième, elle est trop haute. La troisième est équilibrée.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 2"}
+$R^1 = 1 - 380/950 = 0{,}600$ ; pour la courbe, $1 - 372/950 = 0{,}608$. Le gain est très faible ; il faut vérifier par zones s'il corrige un déséquilibre réel.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 3"}
+Le modèle sans prédicteur est un cas particulier du modèle avec constante (pente nulle). La minimisation trouve donc une perte au plus égale : $V(\tau) \le \tilde V(\tau)$, d'où $R^1 \ge 0$.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 4"}
+Avec la graine 42, la droite donne `r f(zd$z[1])` %, `r f(zd$z[2])` % et `r f(zd$z[3])` %, la courbe `r f(zc$z[1])` %, `r f(zc$z[2])` % et `r f(zc$z[3])` %. Avec d'autres graines, la zone centrale reste nettement sous 50 % avec la droite : le déséquilibre vient de la forme, pas du hasard.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 5"}
+Les deux pseudo-R¹ de Q90 sont presque égaux (`r f(r1("parallele", "droite", .9)["R1"], 3)` et `r f(r1("parallele", "courbe", .9)["R1"], 3)`) et les zones sont équilibrées avec la droite : la courbe n'apporte rien, ce qui est cohérent avec une population où les quantiles sont des droites.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 6"}
+Avec ces réglages, le message apparaît pour presque toutes les graines. Les croisements se produisent surtout entre Q5 et Q10, ou entre Q90 et Q95, et le plus souvent près de 1 heure : dans l'éventail, la dispersion y est faible, les quantiles voisins sont presque confondus, chaque queue ne compte que trois ou six élèves, et la courbure amplifie les écarts aux bords du domaine.
+:::
+
+::: {.callout-note collapse="true" title="Solution de l'exercice 7"}
+Le pourcentage global est proche de 90 % pour toute forme, par construction. On peut comparer l'équilibre des pourcentages par zones, et la perte quantile moyenne sur des données de validation (ou par validation croisée). Le pseudo-R¹ peut compléter, à condition de ne pas retenir un gain minime.
+:::
+
+::: {.callout-important title="À retenir"}
+- Un diagnostic de régression quantile examine les signes des résidus **par zones** du prédicteur.
+- Le pseudo-R¹ de Koenker et Machado mesure la réduction relative de la perte quantile due au prédicteur ; il ne diminue jamais quand on ajoute un terme.
+- Des courbes quantiles qui se croisent ne se lisent pas ensemble à cet endroit.
+- Pour la prédiction, comparez la perte quantile sur des données non utilisées pour l'ajustement.
+:::
+
+## Quiz
+
+1. Pour Q50 bien spécifié, la proportion de scores sous la courbe doit être proche de 50 % :
+   a. globalement seulement ; b. dans chaque zone de $X$ ; c. pour les seuls points extrêmes.
+2. Le modèle de référence du pseudo-R¹ prédit pour tous :
+   a. la moyenne ; b. le quantile marginal de niveau $\tau$ ; c. zéro.
+3. Ajouter un terme quadratique au modèle :
+   a. peut faire baisser le pseudo-R¹ ; b. ne le fait jamais baisser ; c. ne le change pas.
+4. Deux courbes quantiles se croisent à 9,5 heures :
+   a. le modèle est inutilisable partout ; b. leur lecture conjointe est incohérente à cet endroit ; c. c'est impossible.
+5. La régression quantile exige des résidus :
+   a. normaux ; b. de variance constante ; c. ni l'un ni l'autre.
+
+::: {.callout-tip collapse="true" title="Réponses du quiz"}
+1. **b.**
+2. **b.**
+3. **b.**
+4. **b.**
+5. **c.**
+:::

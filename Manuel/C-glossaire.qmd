@@ -1,0 +1,39 @@
+# Glossaire {#sec-glossaire}
+
+**Calibration locale.** Correspondance entre le niveau visé d'un quantile et la proportion d'observations sous la courbe dans une zone du prédicteur.
+
+**Croisement.** Inversion de l'ordre de deux courbes quantiles à une ou plusieurs valeurs de $X$ : Q90 estimé devient inférieur à Q10 estimé, par exemple.
+
+**Dispersion conditionnelle.** Étalement des scores à valeur fixée du prédicteur. L'écart Q90 − Q10 en décrit une partie.
+
+**Équivariance.** Propriété des quantiles et des coefficients de régression quantile de suivre une transformation des données : le quantile d'une transformation croissante est la transformation du quantile.
+
+**Fonction de répartition.** $F(y) = P(Y \le y)$, la proportion des valeurs inférieures ou égales à $y$.
+
+**Hétéroscédasticité.** Variation de la dispersion conditionnelle de $Y$ selon $X$. Dans le scénario en éventail, les quantiles s'écartent parce que l'échelle du bruit augmente avec $X$.
+
+**Levier.** Capacité d'une observation à infléchir un ajustement en raison de la position de sa valeur de $X$ par rapport au reste des données.
+
+**MCO.** Moindres carrés ordinaires. Ils ajustent les coefficients en minimisant la somme des résidus au carré et décrivent la moyenne conditionnelle.
+
+**Modèle de localisation.** Modèle où la variable explicative déplace toute la distribution d'un bloc : toutes les pentes quantiles sont égales.
+
+**Modèle de localisation-échelle.** Modèle où la variable explicative déplace la distribution et change sa dispersion : les pentes quantiles varient avec $\tau$.
+
+**Perte quantile.** Coût asymétrique d'un résidu, pondéré par $\tau$ au-dessus de la prédiction (sous-prédiction) et par $1-\tau$ en dessous.
+
+**Point de rupture.** Plus petite proportion d'observations qu'il faut corrompre pour rendre un estimateur arbitrairement grand : 50 % pour la médiane, une seule observation pour la moyenne.
+
+**Processus quantile.** Ensemble des coefficients estimés pour une grille de niveaux $\tau$, représenté en fonction de $\tau$.
+
+**Pseudo-R¹.** Mesure de Koenker et Machado de la réduction relative de la perte quantile due aux prédicteurs, pour un niveau $\tau$ donné.
+
+**Quantile.** Valeur sous laquelle se trouve une proportion donnée $\tau$ des observations. La médiane est le quantile de niveau 0,5.
+
+**Quantile conditionnel.** Quantile de la distribution des résultats à une valeur donnée du prédicteur, noté $Q_\tau(Y \mid X = x)$.
+
+**Quantile marginal.** Quantile de toutes les observations, sans tenir compte du prédicteur.
+
+**Réarrangement.** Méthode qui réordonne des courbes quantiles estimées pour supprimer les croisements.
+
+**Résidu.** Différence entre le résultat observé et le résultat ajusté pour la même observation.
